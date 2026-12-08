@@ -290,227 +290,270 @@ class AntColony(
         profile.otherNanos += t3 - t2
     }
 
+    /**
+     * Steps every ant once (stage 2 in the class comment). Each ant goes through the same
+     * phases in order: [ageOrDie], then 1. [move], 2. [react], 3. [wander], 4. [starves] and
+     * 5. [layPheromone]. Its working values travel between them in [walker] and are written
+     * back at the end.
+     *
+     * The order of the phases, and of the random draws within them, is part of the colony's
+     * behavior: moving a draw changes every run that comes after it (see "Determinism" above).
+     */
     private fun stepAnts() {
-        val dt = World.DT
-        val speedDt = p.speed.value * dt
-        // Uniform noise in ±a has standard deviation a/√3; this makes it wander·√dt per tick.
-        val wanderAmp = p.wander.value * StrictMath.sqrt(3 * dt)
-        val turn = p.turnRate.value * dt
-        val sd = p.sensorDistance.value
-        val ca = StrictMath.cos(p.sensorAngle.value)
-        val sa = StrictMath.sin(p.sensorAngle.value)
-        val follow = p.followTrails.value >= 0.5
-        val threshold = p.followThreshold.value
-        val headingPull = p.headingPull.value * dt
-        val nestPull = p.nestPull.value * dt
-        val giveUp = p.giveUpTime.value.toFloat()
-        val fadeKeep = StrictMath.exp(-dt / p.depositFade.value).toFloat()
-        val homeDep = p.homeDeposit.value * dt
-        val foodDep = p.foodDeposit.value * dt
-        val slope = p.slopePenalty.value
-        val hub2 = p.hubRadius.value * p.hubRadius.value
-        val nest2 = p.nestRadius.value * p.nestRadius.value
-        val pickup2 = p.pickupRadius.value * p.pickupRadius.value
-        val scent2 = p.scentRadius.value * p.scentRadius.value
-        val scentTurn = p.scentTurnRate.value * dt
-        val emptyWeight = p.emptyWeight.value
-        val capacity = p.headingCapacity.value
-        val recruitShare = p.recruitShare.value
-        val randomShare = p.randomShare.value
-        val prior = p.headingPrior.value
-        val range = p.range.value
-        val walkBurn = 1.0 / range
-        val returnSafety = p.returnSafety.value
-        val returnMargin = p.returnMargin.value
-        val timeBurn = (dt / p.fastingTime.value).toFloat()
-        val mealSize = p.mealSize.value
+        val r = AntRates(p)
         // Each pile can give up to pileYield units a second, no more than one tick's worth at a time.
-        val yieldPerTick = p.pileYield.value * dt
-        for (pile in pileList) pile.yieldLeft = minOf(pile.yieldLeft + yieldPerTick, yieldPerTick + 1)
-        val foodLayer = grid.food
-        val homeLayer = grid.home
+        for (pile in pileList) pile.yieldLeft = minOf(pile.yieldLeft + r.yieldPerTick, r.yieldPerTick + 1)
         val active = pileList.filter { it.amount > 0 }
+        val w = walker
 
+        // Oldest index last: a dead ant is swap-removed, and the last ant, which moves into its
+        // slot, has already been updated this tick.
         var i = ants.count - 1
         while (i >= 0) {
-            val age = ants.age[i] + dt.toFloat()
-            if (age >= ants.lifespan[i]) {
-                ants.remove(i) // the last ant (already updated) moves into slot i
-                totalDied++
-                i--
-                continue
-            }
-            ants.age[i] = age
-
-            var h = ants.heading[i].toDouble()
-            val c = StrictMath.cos(h)
-            val s = StrictMath.sin(h)
-            var flags = ants.flags[i].toInt()
-
-            // 1. Move one step along the heading.
-            val x0 = ants.x[i].toDouble()
-            val y0 = ants.y[i].toDouble()
-            val step = speedDt / (1 + slope * abs(terrain.grade(x0, y0, c, s)))
-            var x = x0 + c * step
-            var y = y0 + s * step
-            if (x < EDGE || x > World.SIZE - EDGE) { h = PI - h; x = x.coerceIn(EDGE, World.SIZE - EDGE) }
-            if (y < EDGE || y > World.SIZE - EDGE) { h = -h; y = y.coerceIn(EDGE, World.SIZE - EDGE) }
-            if (terrain.isBlocked(x, y)) {
-                // Bumped into a rock: stay put and turn somewhere between a right angle and right round.
-                x = x0; y = y0
-                val side = if (rng.nextBoolean()) 1 else -1
-                h += side * (PI / 2 + rng.nextDouble() * PI / 2)
-            }
-
-            val tripTime = ants.tripTime[i] + dt.toFloat()
-            ants.tripTime[i] = tripTime
-            ants.strength[i] *= fadeKeep
-            val toNestX = nestX - x
-            val toNestY = nestY - y
-            val nestD2 = toNestX * toNestX + toNestY * toNestY
-
-            // 2. React to where it is.
-            if (flags and Ants.RETURNING == 0 &&
-                ants.energy[i] * range < returnSafety * StrictMath.sqrt(nestD2) + returnMargin
-            ) {
-                // Hungry: just enough energy left to get home, so it turns back to eat. This says
-                // nothing about the direction, so it won't count against it on arrival.
-                flags = (flags and Ants.SCOUT) or Ants.RETURNING
-                ants.eventAngle[i] = Float.NaN
-                ants.tripTime[i] = 0f
-                h += PI
-            } else if (flags and Ants.RETURNING == 0) {
-                // Searching. The scent of a nearby pile beats everything else.
-                var near: Pile? = null
-                var nearD2 = scent2
-                for (pile in active) {
-                    val dx = pile.x - x
-                    val dy = pile.y - y
-                    val d2 = dx * dx + dy * dy
-                    if (d2 < nearD2 && pile.amount > 0) { near = pile; nearD2 = d2 }
-                }
-                if (near != null && nearD2 < pickup2 && near.yieldLeft < minOf(1.0, near.amount)) {
-                    // The pile is being worked as fast as it can be: wait at it, if it was
-                    // already within reach before this step, rather than walking about.
-                    val bx = near.x - x0
-                    val by = near.y - y0
-                    if (bx * bx + by * by < pickup2) { x = x0; y = y0 }
-                    if (tripTime > giveUp) { flags = leaveCrowd(i, flags); h += PI }
-                } else if (near != null && nearD2 < pickup2) {
-                    val load = minOf(1.0, near.amount)
-                    near.yieldLeft -= load
-                    near.amount -= load
-                    near.pickedUp++
-                    if (near.amount <= 0) { near.amount = 0.0; near.emptiedTick = tick }
-                    flags = (flags and Ants.SCOUT) or Ants.RETURNING or Ants.CARRYING
-                    ants.pile[i] = near.id
-                    ants.eventAngle[i] = StrictMath.atan2(near.y - nestY, near.x - nestX).toFloat()
-                    ants.tripTime[i] = 0f
-                    ants.strength[i] = 1f
-                    h += PI // turn round, back the way it came
-                } else if (near != null) {
-                    val tx = near.x - x
-                    val ty = near.y - y
-                    val diff = StrictMath.atan2(c * ty - s * tx, c * tx + s * ty)
-                    h += diff.coerceIn(-scentTurn, scentTurn)
-                    if (tripTime > giveUp) { flags = leaveCrowd(i, flags); h += PI }
-                } else {
-                    if (follow && nestD2 > hub2) {
-                        h += steer(foodLayer, x, y, c, s, ca, sa, sd, threshold, turn, ants.fidelity[i].toDouble())
-                    }
-                    // A gentle drift back toward its preferred heading: sin(preferred − heading).
-                    h += headingPull * (ants.prefSin[i] * c - ants.prefCos[i] * s)
-                    if (tripTime > giveUp) {
-                        flags = (flags and Ants.SCOUT) or Ants.RETURNING
-                        ants.eventAngle[i] = StrictMath.atan2(y - nestY, x - nestX).toFloat()
-                        ants.tripTime[i] = 0f
-                        h += PI
-                    }
-                }
-            } else if (nestD2 < nest2) {
-                // Home. Deliver (or report an empty-handed trip), then head straight back out.
-                val angle = ants.eventAngle[i].toDouble()
-                if (flags and Ants.CARRYING != 0) {
-                    deliver(ants.pile[i])
-                    if (!angle.isNaN()) headings.recordDelivery(angle, capacity)
-                } else if (!angle.isNaN()) {
-                    headings.recordEmpty(angle, emptyWeight)
-                    totalEmptyReturns++
-                }
-                val carried = flags and Ants.CARRYING != 0
-                eat(i, mealSize)
-                flags = flags and Ants.SCOUT
-                ants.pile[i] = 0
-                ants.eventAngle[i] = Float.NaN
-                ants.tripTime[i] = 0f
-                ants.strength[i] = 1f
-                // Recruitment at meals: an ant that came home without food draws a fresh preferred
-                // heading from the distribution, the same way a newborn does, and sets off that way.
-                // A forager that brought food keeps its heading and goes back the way it came: it
-                // has just found food there, and the distribution would mostly send it there anyway.
-                if (!carried && rng.nextDouble() < recruitShare) {
-                    val pref = headings.sample(rng, randomShare, prior)
-                    ants.prefCos[i] = StrictMath.cos(pref).toFloat()
-                    ants.prefSin[i] = StrictMath.sin(pref).toFloat()
-                    h = pref
-                } else {
-                    h += PI
-                }
-            } else {
-                // Returning: follow home pheromone, with a weak pull toward the nest as a backup.
-                if (follow && nestD2 > hub2) {
-                    h += steer(homeLayer, x, y, c, s, ca, sa, sd, threshold, turn, 1.0)
-                }
-                h += nestPull * (c * toNestY - s * toNestX) / StrictMath.sqrt(nestD2) // sin(toward nest − heading)
-            }
-
-            // 3. A small random turn, and hunger: energy falls with distance walked and with time.
-            h += (rng.nextDouble() * 2 - 1) * wanderAmp
-            val dx = x - x0
-            val dy = y - y0
-            val walked = if (dx == 0.0 && dy == 0.0) 0.0 else StrictMath.sqrt(dx * dx + dy * dy)
-            val energy = ants.energy[i] - (walked * walkBurn).toFloat() - timeBurn
-            if (energy <= 0f) {
-                ants.remove(i) // starved; any load is lost
-                totalDied++
-                totalStarved++
-                i--
-                continue
-            }
-            ants.energy[i] = energy
-
-            // 4. Lay pheromone: each layer is laid by the ants not following it.
-            if (flags and Ants.RETURNING == 0) {
-                grid.deposit(homeLayer, x, y, homeDep * ants.strength[i])
-            } else if (flags and Ants.CARRYING != 0) {
-                grid.deposit(foodLayer, x, y, foodDep * ants.strength[i])
-            }
-
-            ants.x[i] = x.toFloat()
-            ants.y[i] = y.toFloat()
-            ants.heading[i] = HeadingDistribution.wrap(h).toFloat()
-            ants.flags[i] = flags.toByte()
+            if (ageOrDie(i, r)) { i--; continue }
+            w.begin(ants, i)
+            move(w, r)
+            react(i, w, r, active)
+            wander(w, r)
+            if (starves(i, w, r)) { i--; continue }
+            layPheromone(i, w, r)
+            w.end(ants, i)
             i--
         }
     }
 
     /**
-     * Samples [layer] at the center of three forward cones (straight ahead, and [ca]/[sa]'s
-     * angle to either side, [sd] ahead) and returns the turn toward the strongest, taken with
-     * probability [chance]. No turn if ahead is strongest or nothing passes [threshold].
+     * Time passes for ant [i]: it ages, its trip clock runs, and the strength of the pheromone
+     * it lays fades. Returns true if it died of old age (and was removed).
      */
-    private fun steer(
-        layer: FloatArray, x: Double, y: Double, c: Double, s: Double,
-        ca: Double, sa: Double, sd: Double, threshold: Double, turn: Double, chance: Double,
-    ): Double {
+    private fun ageOrDie(i: Int, r: AntRates): Boolean {
+        val age = ants.age[i] + r.dt.toFloat()
+        if (age >= ants.lifespan[i]) {
+            ants.remove(i)
+            totalDied++
+            return true
+        }
+        ants.age[i] = age
+        ants.tripTime[i] += r.dt.toFloat()
+        ants.strength[i] *= r.fadeKeep
+        return false
+    }
+
+    /**
+     * 1. One step along the heading: slower on slopes, bouncing off the world's edge, and
+     * never into a blocked cell (bumping into a rock, it stays put and turns away instead).
+     */
+    private fun move(w: Walker, r: AntRates) {
+        val step = r.speedDt / (1 + r.slope * abs(terrain.grade(w.x0, w.y0, w.c, w.s)))
+        var x = w.x0 + w.c * step
+        var y = w.y0 + w.s * step
+        if (x < EDGE || x > World.SIZE - EDGE) { w.h = PI - w.h; x = x.coerceIn(EDGE, World.SIZE - EDGE) }
+        if (y < EDGE || y > World.SIZE - EDGE) { w.h = -w.h; y = y.coerceIn(EDGE, World.SIZE - EDGE) }
+        if (terrain.isBlocked(x, y)) {
+            // Stay put and turn somewhere between a right angle and right round.
+            x = w.x0; y = w.y0
+            val side = if (rng.nextBoolean()) 1 else -1
+            w.h += side * (PI / 2 + rng.nextDouble() * PI / 2)
+        }
+        w.x = x
+        w.y = y
+    }
+
+    /** 2. React to where the step landed, depending on what the ant is doing. */
+    private fun react(i: Int, w: Walker, r: AntRates, active: List<Pile>) {
+        w.toNestX = nestX - w.x
+        w.toNestY = nestY - w.y
+        w.nestD2 = w.toNestX * w.toNestX + w.toNestY * w.toNestY
+        val searching = w.flags and Ants.RETURNING == 0
+        when {
+            searching && ants.energy[i] * r.range < r.returnSafety * StrictMath.sqrt(w.nestD2) + r.returnMargin ->
+                turnBackHungry(i, w)
+            searching -> search(i, w, r, active)
+            w.nestD2 < r.nest2 -> arriveHome(i, w, r)
+            else -> headHome(w, r)
+        }
+    }
+
+    /**
+     * A searcher with just enough energy left to get home turns back to eat. This says nothing
+     * about the direction it searched, so it won't count against it on arrival.
+     */
+    private fun turnBackHungry(i: Int, w: Walker) {
+        w.flags = (w.flags and Ants.SCOUT) or Ants.RETURNING
+        ants.eventAngle[i] = Float.NaN
+        ants.tripTime[i] = 0f
+        w.h += PI
+    }
+
+    /**
+     * A searcher. The scent of a nearby pile beats everything else: within reach it picks up
+     * food (or waits, if the pile is giving out all it can this tick); within scent it homes in.
+     * Away from any pile it explores.
+     */
+    private fun search(i: Int, w: Walker, r: AntRates, active: List<Pile>) {
+        var near: Pile? = null
+        var nearD2 = r.scent2
+        for (pile in active) {
+            val dx = pile.x - w.x
+            val dy = pile.y - w.y
+            val d2 = dx * dx + dy * dy
+            if (d2 < nearD2 && pile.amount > 0) { near = pile; nearD2 = d2 }
+        }
+        when {
+            near == null -> explore(i, w, r)
+            nearD2 < r.pickup2 && near.yieldLeft < minOf(1.0, near.amount) -> waitAtBusyPile(i, w, r, near)
+            nearD2 < r.pickup2 -> pickUp(i, w, near)
+            else -> homeInOnScent(i, w, r, near)
+        }
+    }
+
+    /**
+     * The pile is being worked as fast as it can be: wait at it, if it was already within reach
+     * before this step, rather than walking about; give up once the trip has taken too long.
+     */
+    private fun waitAtBusyPile(i: Int, w: Walker, r: AntRates, pile: Pile) {
+        val bx = pile.x - w.x0
+        val by = pile.y - w.y0
+        if (bx * bx + by * by < r.pickup2) { w.x = w.x0; w.y = w.y0 }
+        if (w.tripTime > r.giveUp) { w.flags = leaveCrowd(i, w.flags); w.h += PI }
+    }
+
+    /** Takes one unit from [pile] and turns round, back the way it came, now carrying food. */
+    private fun pickUp(i: Int, w: Walker, pile: Pile) {
+        val load = minOf(1.0, pile.amount)
+        pile.yieldLeft -= load
+        pile.amount -= load
+        pile.pickedUp++
+        if (pile.amount <= 0) { pile.amount = 0.0; pile.emptiedTick = tick }
+        w.flags = (w.flags and Ants.SCOUT) or Ants.RETURNING or Ants.CARRYING
+        ants.pile[i] = pile.id
+        // The direction the food came from, seen from the nest: what the delivery will vote for.
+        ants.eventAngle[i] = StrictMath.atan2(pile.y - nestY, pile.x - nestX).toFloat()
+        ants.tripTime[i] = 0f
+        ants.strength[i] = 1f
+        w.h += PI
+    }
+
+    /** Turns toward [pile]'s scent, at most `scentTurnRate`; gives up if the trip has taken too long. */
+    private fun homeInOnScent(i: Int, w: Walker, r: AntRates, pile: Pile) {
+        val tx = pile.x - w.x
+        val ty = pile.y - w.y
+        val diff = StrictMath.atan2(w.c * ty - w.s * tx, w.c * tx + w.s * ty)
+        w.h += diff.coerceIn(-r.scentTurn, r.scentTurn)
+        if (w.tripTime > r.giveUp) { w.flags = leaveCrowd(i, w.flags); w.h += PI }
+    }
+
+    /**
+     * No pile nearby: follow food pheromone (outside the hub, with a chance set by the ant's
+     * fidelity) and drift back toward the preferred heading. After `giveUpTime` it turns home
+     * empty-handed, and its arrival will count against the direction it searched.
+     */
+    private fun explore(i: Int, w: Walker, r: AntRates) {
+        if (r.follow && w.nestD2 > r.hub2) {
+            w.h += steer(grid.food, w, r, ants.fidelity[i].toDouble())
+        }
+        // A gentle drift back toward its preferred heading: sin(preferred − heading).
+        w.h += r.headingPull * (ants.prefSin[i] * w.c - ants.prefCos[i] * w.s)
+        if (w.tripTime > r.giveUp) {
+            w.flags = (w.flags and Ants.SCOUT) or Ants.RETURNING
+            ants.eventAngle[i] = StrictMath.atan2(w.y - nestY, w.x - nestX).toFloat()
+            ants.tripTime[i] = 0f
+            w.h += PI
+        }
+    }
+
+    /**
+     * A returning ant reaches the nest. It delivers its load (or reports its empty-handed trip),
+     * which is the only thing that changes the heading distribution; eats; and heads back out.
+     */
+    private fun arriveHome(i: Int, w: Walker, r: AntRates) {
+        val angle = ants.eventAngle[i].toDouble()
+        val carried = w.flags and Ants.CARRYING != 0
+        if (carried) {
+            deliver(ants.pile[i])
+            if (!angle.isNaN()) headings.recordDelivery(angle, r.capacity)
+        } else if (!angle.isNaN()) {
+            headings.recordEmpty(angle, r.emptyWeight)
+            totalEmptyReturns++
+        }
+        eat(i, r.mealSize)
+        w.flags = w.flags and Ants.SCOUT
+        ants.pile[i] = 0
+        ants.eventAngle[i] = Float.NaN
+        ants.tripTime[i] = 0f
+        ants.strength[i] = 1f
+        // Recruitment at meals: an ant that came home without food draws a fresh preferred
+        // heading from the distribution, the same way a newborn does, and sets off that way.
+        // A forager that brought food keeps its heading and goes back the way it came: it
+        // has just found food there, and the distribution would mostly send it there anyway.
+        if (!carried && rng.nextDouble() < r.recruitShare) {
+            val pref = headings.sample(rng, r.randomShare, r.prior)
+            ants.prefCos[i] = StrictMath.cos(pref).toFloat()
+            ants.prefSin[i] = StrictMath.sin(pref).toFloat()
+            w.h = pref
+        } else {
+            w.h += PI
+        }
+    }
+
+    /** Returning: follow home pheromone, with a weak pull toward the nest as a backup. */
+    private fun headHome(w: Walker, r: AntRates) {
+        if (r.follow && w.nestD2 > r.hub2) {
+            w.h += steer(grid.home, w, r, 1.0)
+        }
+        w.h += r.nestPull * (w.c * w.toNestY - w.s * w.toNestX) / StrictMath.sqrt(w.nestD2) // sin(toward nest − heading)
+    }
+
+    /** 3. A small random turn. */
+    private fun wander(w: Walker, r: AntRates) {
+        w.h += (rng.nextDouble() * 2 - 1) * r.wanderAmp
+    }
+
+    /**
+     * 4. Hunger: energy falls with the distance walked and with time. Returns true if ant [i]
+     * starved (and was removed; any load it carried is lost).
+     */
+    private fun starves(i: Int, w: Walker, r: AntRates): Boolean {
+        val dx = w.x - w.x0
+        val dy = w.y - w.y0
+        val walked = if (dx == 0.0 && dy == 0.0) 0.0 else StrictMath.sqrt(dx * dx + dy * dy)
+        val energy = ants.energy[i] - (walked * r.walkBurn).toFloat() - r.timeBurn
+        if (energy <= 0f) {
+            ants.remove(i)
+            totalDied++
+            totalStarved++
+            return true
+        }
+        ants.energy[i] = energy
+        return false
+    }
+
+    /** 5. Lay pheromone: each layer is laid by the ants not following it. */
+    private fun layPheromone(i: Int, w: Walker, r: AntRates) {
+        if (w.flags and Ants.RETURNING == 0) {
+            grid.deposit(grid.home, w.x, w.y, r.homeDep * ants.strength[i])
+        } else if (w.flags and Ants.CARRYING != 0) {
+            grid.deposit(grid.food, w.x, w.y, r.foodDep * ants.strength[i])
+        }
+    }
+
+    /**
+     * Samples [layer] at the center of three forward cones (straight ahead, and `sensorAngle`
+     * to either side, `sensorDistance` ahead of where the ant now stands, along its heading at
+     * the start of the tick) and returns the turn toward the strongest, taken with probability
+     * [chance]. No turn if ahead is strongest or nothing passes `followThreshold`.
+     */
+    private fun steer(layer: FloatArray, w: Walker, r: AntRates, chance: Double): Double {
+        val x = w.x; val y = w.y; val c = w.c; val s = w.s
+        val sd = r.sd; val ca = r.ca; val sa = r.sa
         val ahead = grid.sample(layer, x + sd * c, y + sd * s)
         val left = grid.sample(layer, x + sd * (c * ca - s * sa), y + sd * (s * ca + c * sa))
         val right = grid.sample(layer, x + sd * (c * ca + s * sa), y + sd * (s * ca - c * sa))
-        if (maxOf(ahead, left, right) <= threshold) return 0.0
+        if (maxOf(ahead, left, right) <= r.threshold) return 0.0
         if (chance < 1.0 && rng.nextDouble() >= chance) return 0.0
         return when {
-            left > ahead && left >= right -> turn
-            right > ahead && right > left -> -turn
+            left > ahead && left >= right -> r.turn
+            right > ahead && right > left -> -r.turn
             else -> 0.0
         }
     }
@@ -685,6 +728,86 @@ class AntColony(
         for (w in headings.weightsCopy()) mixD(w)
         for (s in tracker.symbols) { mix(s.id.toLong()); mixD(s.direction); mixD(s.strength) }
         return h
+    }
+
+    /**
+     * One ant's working values while [stepAnts] updates it: read from the arrays by [begin],
+     * changed by each phase, and written back by [end]. A single instance is reused for every
+     * ant, so the tick allocates nothing per ant.
+     */
+    private class Walker {
+        /** Where the ant stood at the start of the tick, and where it is now. */
+        var x0 = 0.0; var y0 = 0.0
+        var x = 0.0; var y = 0.0
+        /** Its heading, which every phase may turn. */
+        var h = 0.0
+        /** Cosine and sine of the heading at the start of the tick: the step and the sensors use these. */
+        var c = 0.0; var s = 0.0
+        var flags = 0
+        /** Seconds since its trip began, as of this tick (before any phase resets it). */
+        var tripTime = 0f
+        /** From the ant to the nest, after its step. */
+        var toNestX = 0.0; var toNestY = 0.0; var nestD2 = 0.0
+
+        fun begin(ants: Ants, i: Int) {
+            h = ants.heading[i].toDouble()
+            c = StrictMath.cos(h)
+            s = StrictMath.sin(h)
+            flags = ants.flags[i].toInt()
+            x0 = ants.x[i].toDouble(); y0 = ants.y[i].toDouble()
+            x = x0; y = y0
+            tripTime = ants.tripTime[i]
+        }
+
+        fun end(ants: Ants, i: Int) {
+            ants.x[i] = x.toFloat()
+            ants.y[i] = y.toFloat()
+            ants.heading[i] = HeadingDistribution.wrap(h).toFloat()
+            ants.flags[i] = flags.toByte()
+        }
+    }
+
+    private val walker = Walker()
+
+    /**
+     * The parameters [stepAnts] uses, read once per tick and turned into per-tick amounts
+     * (most rates are per second; see the Interfaces section of the plan).
+     */
+    private class AntRates(p: ColonyParams) {
+        val dt = World.DT
+        val speedDt = p.speed.value * dt
+        // Uniform noise in ±a has standard deviation a/√3; this makes it wander·√dt per tick.
+        val wanderAmp = p.wander.value * StrictMath.sqrt(3 * dt)
+        val turn = p.turnRate.value * dt
+        val sd = p.sensorDistance.value
+        val ca = StrictMath.cos(p.sensorAngle.value)
+        val sa = StrictMath.sin(p.sensorAngle.value)
+        val follow = p.followTrails.value >= 0.5
+        val threshold = p.followThreshold.value
+        val headingPull = p.headingPull.value * dt
+        val nestPull = p.nestPull.value * dt
+        val giveUp = p.giveUpTime.value.toFloat()
+        val fadeKeep = StrictMath.exp(-dt / p.depositFade.value).toFloat()
+        val homeDep = p.homeDeposit.value * dt
+        val foodDep = p.foodDeposit.value * dt
+        val slope = p.slopePenalty.value
+        val hub2 = p.hubRadius.value * p.hubRadius.value
+        val nest2 = p.nestRadius.value * p.nestRadius.value
+        val pickup2 = p.pickupRadius.value * p.pickupRadius.value
+        val scent2 = p.scentRadius.value * p.scentRadius.value
+        val scentTurn = p.scentTurnRate.value * dt
+        val emptyWeight = p.emptyWeight.value
+        val capacity = p.headingCapacity.value
+        val recruitShare = p.recruitShare.value
+        val randomShare = p.randomShare.value
+        val prior = p.headingPrior.value
+        val range = p.range.value
+        val walkBurn = 1.0 / range
+        val returnSafety = p.returnSafety.value
+        val returnMargin = p.returnMargin.value
+        val timeBurn = (dt / p.fastingTime.value).toFloat()
+        val mealSize = p.mealSize.value
+        val yieldPerTick = p.pileYield.value * dt
     }
 
     companion object {
