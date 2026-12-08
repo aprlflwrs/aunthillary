@@ -18,7 +18,7 @@ import kotlin.math.sqrt
  *    itself may cross weak cells, just at a higher price.
  * 2. **Hub mask.** Cells within the hub radius of the nest are impassable, and the search starts
  *    from the cells just outside them, so routes begin at the hub's edge instead of crowding
- *    through the hub.
+ *    through the hub. The radius is `trails.hubRadius`, or the nest's own when that is 0.
  * 3. **Search.** One multi-source shortest-path search ([PathSearch]) from the hub's edge over the
  *    whole grid. Strengths are first blurred a little (`trails.ridgeBlur`) so a wide trail has one
  *    cheapest lane down its middle. A cell then costs `(1 + floor) / (blurred + floor)` per world
@@ -112,7 +112,7 @@ class TrailDetector(params: Params, var debugDir: File? = null) {
 
         // Step 2: blocked cells (sampled from the terrain grid by world position) and the hub.
         markImpassable(input)
-        val sources = markHub(input)
+        val sources = markHub(input, if (cfg.hubRadius > 0) cfg.hubRadius else input.hubRadius)
 
         // Step 3: cost field (from the blurred ridge) and the search.
         Blur.gaussian(strength, ridge, scratch, size, cfg.ridgeBlur / cell)
@@ -250,10 +250,10 @@ class TrailDetector(params: Params, var debugDir: File? = null) {
     }
 
     /**
-     * Marks the hub (cell centers within the hub radius, plus the nest's own cell so there is
-     * always one) and returns the search's sources: passable cells outside the hub that touch it.
+     * Marks the hub (cell centers within [radius] of the nest, plus the nest's own cell so there
+     * is always one) and returns the search's sources: passable cells outside the hub that touch it.
      */
-    private fun markHub(input: DetectorInput): IntArray {
+    private fun markHub(input: DetectorInput, radius: Double): IntArray {
         val size = input.size
         val cell = input.cell
         hub.fill(false)
@@ -261,7 +261,7 @@ class TrailDetector(params: Params, var debugDir: File? = null) {
             val dy = (j + 0.5) * cell - input.nestY
             for (i in 0 until size) {
                 val dx = (i + 0.5) * cell - input.nestX
-                if (hypot(dx, dy) < input.hubRadius) hub[j * size + i] = true
+                if (hypot(dx, dy) < radius) hub[j * size + i] = true
             }
         }
         val ni = (input.nestX / cell).toInt().coerceIn(0, size - 1)
