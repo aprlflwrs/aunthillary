@@ -86,12 +86,23 @@ class MetricsWriter(
  * voices share. That length is the matching prefix of the two voices' point lists, in world
  * units: points at the same index closer than [MATCH] count as matching, and the length is
  * the distance walked along the first voice through the last matching point.
+ *
+ * Beside the plan's three numbers it also keeps [meanSharedOutside]: the same shared length,
+ * counting only the stretches farther than [outsideRadius] from the nest at ([nestX], [nestY]).
+ * Inside `nest.hubRadius` ants don't steer by pheromone and the field is nearly saturated, so a
+ * shared opening there says more about how the detector breaks ties than about the colony. It
+ * matters once the detector's hub (`trails.hubRadius`) is smaller than the ants'.
  */
-class VoiceScore {
+class VoiceScore(
+    private val nestX: Double = 0.0,
+    private val nestY: Double = 0.0,
+    private val outsideRadius: Double = 0.0,
+) {
     var detections = 0; private set
     var withOne = 0; private set
     var withTwo = 0; private set
     private var sharedSum = 0.0
+    private var sharedOutsideSum = 0.0
     /** The latest detection's mean shared opening over its pairs, or NaN with fewer than two voices. */
     var lastShared = Double.NaN; private set
     var lastCount = 0; private set
@@ -103,10 +114,15 @@ class VoiceScore {
         lastShared = Double.NaN
         if (voices.size >= 2) {
             withTwo++
-            var sum = 0.0; var pairs = 0
-            for (a in voices.indices) for (b in a + 1 until voices.size) { sum += shared(voices[a], voices[b]); pairs++ }
+            var sum = 0.0; var outside = 0.0; var pairs = 0
+            for (a in voices.indices) for (b in a + 1 until voices.size) {
+                sum += shared(voices[a], voices[b])
+                outside += shared(voices[a], voices[b], nestX, nestY, outsideRadius)
+                pairs++
+            }
             lastShared = sum / pairs
             sharedSum += lastShared
+            sharedOutsideSum += outside / pairs
         }
     }
 
@@ -114,6 +130,8 @@ class VoiceScore {
     val shareTwo get() = withTwo.toDouble() / detections.coerceAtLeast(1)
     /** Undefined (null) if there were never two voices at once, as the plan says: not zero. */
     val meanShared: Double? get() = if (withTwo == 0) null else sharedSum / withTwo
+    /** Like [meanShared], counting only the shared stretches beyond [outsideRadius] of the nest. */
+    val meanSharedOutside: Double? get() = if (withTwo == 0) null else sharedOutsideSum / withTwo
 
     fun describe() = "at least one %.1f%% of the time, at least two %.1f%%, shared opening %s"
         .format(Locale.ROOT, 100 * shareOne, 100 * shareTwo, meanShared?.let { "%.1f units".format(Locale.ROOT, it) } ?: "undefined")
@@ -121,13 +139,21 @@ class VoiceScore {
     companion object {
         const val MATCH = 1.0
 
-        fun shared(a: Voice, b: Voice): Double {
+        /**
+         * The shared opening of [a] and [b]. With a [radius], only the segments of the matching
+         * prefix whose both ends lie farther than [radius] from ([nestX], [nestY]) count.
+         */
+        fun shared(a: Voice, b: Voice, nestX: Double = 0.0, nestY: Double = 0.0, radius: Double = 0.0): Double {
             val n = minOf(a.points.size, b.points.size)
             var length = 0.0
             for (k in 0 until n) {
                 val pa = a.points[k]; val pb = b.points[k]
                 if (StrictMath.hypot(pa[0] - pb[0], pa[1] - pb[1]) > MATCH) break
-                if (k > 0) length += StrictMath.hypot(pa[0] - a.points[k - 1][0], pa[1] - a.points[k - 1][1])
+                if (k == 0) continue
+                val prev = a.points[k - 1]
+                if (radius > 0 && (StrictMath.hypot(prev[0] - nestX, prev[1] - nestY) <= radius ||
+                        StrictMath.hypot(pa[0] - nestX, pa[1] - nestY) <= radius)) continue
+                length += StrictMath.hypot(pa[0] - prev[0], pa[1] - prev[1])
             }
             return length
         }

@@ -49,7 +49,15 @@ class HeadlessRun(private val o: HeadlessOptions) {
         println("Average ms per tick: ants %.3f, pheromone %.3f, other %.3f"
             .format(Locale.ROOT, total.antsNanos / n / 1e6, total.pheromoneNanos / n / 1e6, total.otherNanos / n / 1e6))
         println("Wrote ${o.out}/metrics.csv, ${o.out}/actions.log" + if (pngEvery > 0) " and pheromone images" else "")
-        voices?.score?.let { println("Voices: " + it.describe()) }
+        voices?.score?.let { score ->
+            println("Voices: " + score.describe())
+            // Not one of the plan's three numbers: how much of the shared opening lies beyond the
+            // ants' hub, where the trails are the colony's and not the detector's tie-breaking.
+            score.meanSharedOutside?.let {
+                println("Shared opening beyond the ants' hub (%.1f units from the nest): %.1f units"
+                    .format(Locale.ROOT, colony.p.hubRadius.value, it))
+            }
+        }
         if (colony.terrain.gateAngles.isNotEmpty()) {
             // So an experiment can place food in line with a gate of the nest ring.
             println("Ring gates (degrees): " + colony.terrain.gateAngles.joinToString(" ") {
@@ -71,7 +79,7 @@ class HeadlessRun(private val o: HeadlessOptions) {
  */
 class HeadlessDetection(private val colony: AntColony) {
     private val detector = TrailDetector(colony.params)
-    val score = VoiceScore()
+    val score = VoiceScore(colony.nestX, colony.nestY, colony.p.hubRadius.value)
     private var seenActions = 0
 
     fun afterStep() {

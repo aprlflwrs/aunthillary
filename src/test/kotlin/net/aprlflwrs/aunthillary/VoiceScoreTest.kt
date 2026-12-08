@@ -28,6 +28,19 @@ class VoiceScoreTest {
     }
 
     @Test
+    fun `beyond a radius, only the shared stretches outside it count`() {
+        // The trunk runs from x = 0 to x = 18; beyond 7 units of the origin, the segments from
+        // x = 8 onward count (the one from 6 to 8 starts inside): 10 units.
+        val a = voice(1, trunk = 10, turn = 1.0)
+        val b = voice(2, trunk = 10, turn = -1.0)
+        assertEquals(10.0, VoiceScore.shared(a, b, 0.0, 0.0, 7.0), 1e-9)
+        val s = VoiceScore(0.0, 0.0, 7.0)
+        s.add(listOf(a, b))
+        assertEquals(18.0, s.meanShared!!, 1e-9)
+        assertEquals(10.0, s.meanSharedOutside!!, 1e-9)
+    }
+
+    @Test
     fun `the third number is undefined, not zero, without two voices at once`() {
         val s = VoiceScore()
         s.add(emptyList())

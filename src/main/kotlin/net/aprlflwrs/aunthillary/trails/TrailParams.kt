@@ -51,6 +51,10 @@ class TrailParams(params: Params) {
         "trails.pointSpacing", "Point spacing (world units)", GROUP,
         min = 0.5, max = 10.0, step = 0.5, default = 2.0,
     )
+    private val hubRadius = params.declare(
+        "trails.hubRadius", "Hub radius for detection (world units, 0 = the nest's)", GROUP,
+        min = 0.0, max = 60.0, step = 0.5, default = 0.0,
+    )
 
     /**
      * Copies every value at once. The detector takes one snapshot per call, so a slider moved
@@ -67,6 +71,7 @@ class TrailParams(params: Params) {
         pileRadius = pileRadius.value,
         smoothing = smoothing.value,
         pointSpacing = pointSpacing.value,
+        hubRadius = hubRadius.value,
     )
 
     companion object {
@@ -107,4 +112,11 @@ data class TrailConfig(
     val smoothing: Double,
     /** Distance between a voice's points along its curve. */
     val pointSpacing: Double,
+    /**
+     * The detector's own hub radius, or 0 to use the nest's (`nest.hubRadius`, which arrives in
+     * [DetectorInput.hubRadius]). The two are separate so that detection can start closer to the
+     * nest than where ants stop steering by pheromone, without changing what the ants do; see
+     * "Shared trunks" under Open Decisions in the plan.
+     */
+    val hubRadius: Double,
 )
