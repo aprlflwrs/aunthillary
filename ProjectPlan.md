@@ -288,7 +288,7 @@ The comparison is fixed in advance, so that tuning cannot quietly decide it. The
 - the share of the time with at least two voices;
 - over the moments with at least two voices, the average length of the opening phrase that pairs of voices share.
 
-If the baseline never has two voices at once, the third number is reported as undefined, not as zero. The first two then carry the result: following is what makes trails exist at all. A blind test adds a listener's judgment: classmates hear unlabeled pairs of clips, taken from moments when both runs have at least two voices, and say which is the colony. If the baseline has too few such moments, the blind test pairs the colony with the random-path control instead, and the report says so.
+If the baseline never has two voices at once, the third number is reported as undefined, not as zero. The first two then carry the result: following is what makes trails exist at all. A blind listening test with classmates was planned here as a fourth measure and was dropped (December 2026): the baseline never has even one voice (see `experiments/RESULTS.md`), so there would be no pairs of clips to compare, and the submission date left no lab session to run it in. The three numbers above carry the comparison; the noise control remains in the client for listening.
 
 | Risk | Likelihood | Fallback |
 |---|---|---|
@@ -341,6 +341,8 @@ Iterate on parameters, presets and mappings, using the headless runner for low-l
 ### Phase 4: the remaining features and the submission
 
 The Symbols level in the browser (the ring and its lobes, and the symbol tones), the stacked view, highlight on sound, the flood and mound erosion, packaging the JAR, the README, the report and the demo video. Genomes and the shared colony come after these, if there is time.
+
+Status, December 17, 2026: built. The Symbols level has the heading ring, a glowing lobe per symbol (pale once its trails are gone), the gloss (a toggle in the View folder, with a caption marking it as the observer's reading), threads from each lobe to points along its trails and, in the stacked view, down to the ground, and the symbol tones. Highlight on sound pulses the point each heard note was read from, drawn from the same note log the piano roll shows. The flood, mound erosion, the fat JAR (checked to run offline) and the README are done. Genomes and the shared colony were not started.
 
 ## Stretch: Shared Colony
 
