@@ -123,7 +123,7 @@ lesion.
 
 | headingPull | Found, intact / flattened (mean s) | Intact faster | Paired difference ± SE | Share toward it at the new food, intact / flat (mean) | Searchers out there, intact / flat (mean) | Seeds whose old trail faded in both runs |
 |---|---|---|---|---|---|---|
-| 0.3 | 46.1 / 52.2 | 8 of 10 | 6.1 ± 5.0 s | 0.193 / 0.047 | 0.031 / 0.023 | 10 |
+| 0.3 | 46.1 / 52.2 | 8 of 10 | 6.1 ± 5.0 s | 0.193 / 0.048 | 0.031 / 0.023 | 10 |
 | 1.0 | 29.8 / 32.3 | 6 of 10 | 2.5 ± 3.6 s | 0.030 / 0.030 | 0.059 / 0.044 | 2 |
 | 2.0 | 22.3 / 23.3 | 7 of 10 | 1.0 ± 0.8 s | 0.030 / 0.030 | 0.103 / 0.097 | 0 |
 
