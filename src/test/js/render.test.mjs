@@ -328,3 +328,33 @@ test('highlight on sound: which notes pulse, and how', async () => {
   assert.equal(pulses.group.children.filter((m) => m.visible).length, 0, 'switched off');
   assert.equal(pulses.group.children.length, MAX_PULSES * 2);
 });
+
+test('symbol lobes: a petal at the symbol\'s direction, longer when stronger', async () => {
+  const { writeLobe, lobeLength, createLobes, LOBE_SEGMENTS, MAX_LOBES } = await import(new URL('render/lobes.js', STATIC));
+  const n = LOBE_SEGMENTS + 1;
+  const pos = new Float32Array(n * 6), glow = new Float32Array(n * 2);
+  // North (π/2), a quarter turn wide, on a ring of radius 24, 50 long.
+  writeLobe(Math.PI / 2, Math.PI / 2, 24, 50, pos, glow);
+  const mid = (n - 1) / 2; // the middle sample, straight north
+  // three.js axes: north is −Z. Inner vertex on the ring, outer one the full length out.
+  close(pos[mid * 6], 0); close(pos[mid * 6 + 2], -24);
+  close(pos[mid * 6 + 3], 0); close(pos[mid * 6 + 5], -74);
+  // The edges taper to the ring, at direction ± width/2.
+  const edge = Math.hypot(pos[3], pos[5]);
+  close(edge, 24);
+  close(Math.atan2(-pos[5], pos[3]), Math.PI / 4);
+  assert.equal(glow[0], 1); assert.equal(glow[1], 0);
+  assert.ok(lobeLength(1) > lobeLength(0.5) && lobeLength(0.5) > lobeLength(0));
+  close(lobeLength(2), lobeLength(1), 1e-9, 'clamped');
+
+  const lobes = createLobes();
+  lobes.setOpacity(1);
+  lobes.setSymbols([{ direction: 0, width: 0.6, strength: 0.4, voiceIds: [3] }, { direction: 3, width: 0.5, strength: 0.2, voiceIds: [] }], 24);
+  const shown = lobes.group.children.filter((m) => m.visible);
+  assert.equal(shown.length, 2);
+  assert.notEqual(shown[0].material.uniforms.color.value.getHex(), shown[1].material.uniforms.color.value.getHex(),
+    'a symbol with no trails is drawn differently');
+  lobes.setOpacity(0);
+  assert.equal(lobes.group.children.filter((m) => m.visible).length, 0);
+  assert.equal(lobes.group.children.length, MAX_LOBES);
+});

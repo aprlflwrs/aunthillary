@@ -1,19 +1,17 @@
 // The nest, the food piles, and the heading ring, all from the state message.
 //
-// The heading ring is the Symbols level's placeholder until Phase 4 (which adds the glowing
-// lobes and the threads to the trails): a circle around the nest with one spoke per heading
-// bin, as long as that bin's share of recent newborns, and a thin arc for each symbol at its
-// direction and width, further out the stronger it is. It is drawn the same way as the
-// heading ring in the 2D debug view.
+// The heading ring is the Symbols level: a circle around the nest with one spoke per heading
+// bin, as long as that bin's share of recent newborns, and a glowing lobe for each symbol at its
+// direction and width, longer the stronger it is (render/lobes.js). The spokes are the colony's
+// raw heading distribution; the lobes are the peaks in it that the symbol tracker holds on to.
 
 import * as THREE from 'three';
 import { simToX, simToZ } from './coords.js';
+import { createLobes } from './lobes.js';
 
 const MAX_FOOD = 256;
 const CIRCLE_SEGMENTS = 64;
-const MAX_SYMBOLS = 16;
-const ARC_SEGMENTS = 16;
-const RING_VERTICES = CIRCLE_SEGMENTS * 2 + 64 * 2 + MAX_SYMBOLS * ARC_SEGMENTS * 2;
+const RING_VERTICES = CIRCLE_SEGMENTS * 2 + 64 * 2;
 const SPOKE_SCALE = 200; // world units of spoke per unit of share, as in the debug view
 
 function unitCircle(segments) {
@@ -51,7 +49,7 @@ export function createMarkers() {
   group.add(food);
   const m = new THREE.Matrix4();
 
-  // Heading ring: one LineSegments buffer for the circle, the spokes and the symbol arcs.
+  // Heading ring: one LineSegments buffer for the circle and the spokes, and the lobes.
   // Its group is lifted when the view tilts (the top plane of the stacked view).
   const ring = new THREE.Group();
   const ringPositions = new Float32Array(RING_VERTICES * 3);
@@ -63,6 +61,8 @@ export function createMarkers() {
   ringLines.frustumCulled = false;
   ringLines.renderOrder = 4;
   ring.add(ringLines);
+  const lobes = createLobes();
+  ring.add(lobes.group);
   group.add(ring);
   let ringBaseY = 0; // the ground height at the nest
   let ringLift = 0;  // how far the stacked view lifts the ring above that
@@ -108,20 +108,15 @@ export function createMarkers() {
       put(r0, a);
       put(r0 + share * SPOKE_SCALE, a);
     });
-    for (const sym of state.symbols.slice(0, MAX_SYMBOLS)) {
-      const r = r0 + 8 + sym.strength * 60;
-      for (let k = 0; k < ARC_SEGMENTS; k++) {
-        put(r, sym.direction - sym.width / 2 + (k / ARC_SEGMENTS) * sym.width);
-        put(r, sym.direction - sym.width / 2 + ((k + 1) / ARC_SEGMENTS) * sym.width);
-      }
-    }
     ringGeometry.setDrawRange(0, v);
+    lobes.setSymbols(state.symbols, r0);
     ringGeometry.attributes.position.needsUpdate = true;
   }
 
   function setRingOpacity(o) {
     ringMaterial.opacity = o;
     ringLines.visible = o > 0.001;
+    lobes.setOpacity(o);
   }
 
   /** Lifts the ring above the ground, for the stacked view. */
