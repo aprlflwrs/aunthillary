@@ -7,7 +7,9 @@
 //   ├── ants.mesh       one InstancedMesh, one instance per ant                  [1]
 //   ├── markers.group   nest circle, food piles                                  [3]
 //   │   └── ring        heading ring (Symbols level), lifted in the stacked view [4]
-//   └── ribbons.group   one ribbon per voice, lifted in the stacked view         [2]
+//   ├── ribbons.group   one ribbon per voice, lifted in the stacked view         [2]
+//   ├── pulses.group    a pulse where each heard note came from, lifted with them [5]
+//   └── threads.object  lines from each symbol's lobe to its trails (and the ground) [4]
 //
 // Messages only store data and set flags; the frame loop (requestAnimationFrame, at the
 // display's refresh rate) does the work: it writes the newest ant frame into the instance
@@ -20,6 +22,9 @@ import { createAnts } from './ants.js';
 import { createTerrain } from './terrain.js';
 import { createRibbons } from './ribbons.js';
 import { createMarkers } from './markers.js';
+import { createPulses } from './pulses.js';
+import { createGloss } from './gloss.js';
+import { createThreads } from './threads.js';
 import { createCameraState, cameraPose, newPose } from './cameraRig.js';
 import { levelWeights } from './levels.js';
 import { heightAt } from './coords.js';
@@ -27,10 +32,12 @@ import { attachInput } from './input.js';
 
 /** How far above the ground the stacked view lifts the ribbons; the ring goes twice as high. */
 const STACK_GAP = 60;
+/** The pulses' opacity where the ribbons are hidden (the Ants level). */
+const PULSE_FLOOR = 0.35;
 
 /** The renderer's own settings. The tuning panel's View folder edits this object. */
 export function defaultViewParams() {
-  return { antSize: 1.6, ribbonWidth: 3, relief: 1, foodGain: 1, homeGain: 0.6 };
+  return { antSize: 1.6, ribbonWidth: 3, relief: 1, foodGain: 1, homeGain: 0.6, highlight: true, gloss: true };
 }
 
 /** Copies a camera pose (from cameraRig.js) onto the matching three.js camera. */
@@ -67,7 +74,10 @@ export function createRenderView(canvas, { onPlaceFood = () => {} } = {}) {
   const ants = createAnts();
   const ribbons = createRibbons();
   const markers = createMarkers();
-  scene.add(terrain.mesh, ants.mesh, markers.group, ribbons.group);
+  const pulses = createPulses();
+  const gloss = createGloss();
+  const threads = createThreads();
+  scene.add(terrain.mesh, ants.mesh, markers.group, ribbons.group, pulses.group, threads.object);
 
   const params = defaultViewParams();
   const camState = createCameraState();
@@ -117,10 +127,22 @@ export function createRenderView(canvas, { onPlaceFood = () => {} } = {}) {
 
     // The stacked view: tilting lifts the ribbons and the ring onto planes above the ground.
     ribbons.group.position.y = camState.tilt * STACK_GAP;
+    pulses.group.position.y = ribbons.group.position.y;
+
+    // Highlight on sound. The pulses follow the ribbons' level, but never fade below PULSE_FLOOR:
+    // the voices are still heard at the Ants level (faintly) and the Symbols level (fully), and
+    // a note should always show where it came from.
+    pulses.setEnabled(params.highlight);
+    pulses.update(PULSE_FLOOR + (1 - PULSE_FLOOR) * weights.ribbons, params.relief);
     markers.setRingLift(camState.tilt * 2 * STACK_GAP);
+    threads.update(stateMessage, markers.ringFrame(), ribbons.group.position.y, params.relief, weights.symbols);
 
     cameraPose(camState, aspect(), pose);
     activeCamera = applyPose(pose, ortho, perspective);
+    // The gloss labels the lobes at the Symbols level (an HTML overlay, placed after the camera).
+    gloss.setEnabled(params.gloss && running);
+    gloss.update(markers.glossAnchors(), activeCamera, weights.symbols, width, height);
+
     for (const cb of frameCallbacks) cb(activeCamera);
     renderer.render(scene, activeCamera);
   }
@@ -160,6 +182,11 @@ export function createRenderView(canvas, { onPlaceFood = () => {} } = {}) {
       ribbons.setVoices(message.voices, params.ribbonWidth, params.relief);
       markers.setState(message, groundY);
     },
+    /**
+     * Where highlight on sound gets its notes: `notes` is the sound engine's note log and `now()`
+     * the time being heard on the audio clock (see render/pulses.js).
+     */
+    setNoteSource(source) { pulses.setSource(source); },
     /** The level of description, 0 (Ants) to 2 (Symbols). */
     setLevel(l) { level = l; },
     /** 0 = flat top-down view, 1 = fully tilted stacked view. */
@@ -175,7 +202,7 @@ export function createRenderView(canvas, { onPlaceFood = () => {} } = {}) {
         antsDirty = true;
         requestAnimationFrame(frame);
       }
-      if (!visible) running = false;
+      if (!visible) { running = false; gloss.update([], activeCamera, 0, width, height); }
       input.setEnabled(visible);
     },
   };

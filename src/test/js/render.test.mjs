@@ -293,3 +293,121 @@ test('scene parts build and take messages without a GPU', async () => {
     headings: new Array(16).fill(1 / 16), symbols: [{ direction: 0.8, width: 0.6, strength: 0.4 }], voices: [],
   }, () => 0);
 });
+
+test('highlight on sound: which notes pulse, and how', async () => {
+  const { activePulses, pulseShape, createPulses, PULSE_SECONDS, MAX_PULSES } = await import(new URL('render/pulses.js', STATIC));
+  const note = (time, extra = {}) => ({ time, duration: 0.2, slot: 0, x: 300, y: 260, height: 2, velocity: 0.7, ...extra });
+  const notes = [note(0.0), note(0.5, { muted: true }), note(0.8, { duration: 3 }), note(1.0, { slot: 2 }), note(1.5)];
+
+  // At 1.2 s: 0.0 has faded and ended; 0.5 is muted; 0.8 still sounds; 1.0 is spreading;
+  // 1.5 is booked but not heard yet. Newest first.
+  assert.deepEqual(activePulses(notes, 1.2).map((n) => n.time), [1.0, 0.8]);
+  // A long note keeps its pulse after its ring has faded, until it ends.
+  assert.deepEqual(activePulses(notes, 3.5).map((n) => n.time), [0.8]);
+  assert.equal(activePulses(notes, 1.2, 1).length, 1, 'capped at max');
+  assert.deepEqual(activePulses([], 5), []);
+
+  // The ring spreads and fades; the dot shows only while the note sounds.
+  const start = pulseShape(0, 0.2), mid = pulseShape(PULSE_SECONDS / 2, 0.2), end = pulseShape(PULSE_SECONDS, 0.2);
+  assert.ok(start.ringRadius < mid.ringRadius && mid.ringRadius < end.ringRadius);
+  assert.ok(start.ringAlpha > mid.ringAlpha && end.ringAlpha === 0);
+  assert.ok(start.dotAlpha > 0 && mid.dotAlpha === 0);
+  assert.ok(pulseShape(0, 1, 1).ringAlpha > pulseShape(0, 1, 0).ringAlpha, 'louder is brighter');
+
+  // The three.js part places a pulse at the note's point, in its slot's colour.
+  const pulses = createPulses();
+  pulses.setSource({ notes, now: () => 1.2 });
+  pulses.update(1, 2);
+  const visible = pulses.group.children.filter((m) => m.visible);
+  assert.ok(visible.length >= 2 && visible.length <= 4);
+  const p = visible[0];
+  close(p.position.x, coords.simToX(300)); close(p.position.z, coords.simToZ(260)); close(p.position.y, 2 * 2 + 0.9);
+  assert.equal('#' + p.material.color.getHexString(), slotColor(2));
+  pulses.setEnabled(false);
+  pulses.update(1, 2);
+  assert.equal(pulses.group.children.filter((m) => m.visible).length, 0, 'switched off');
+  assert.equal(pulses.group.children.length, MAX_PULSES * 2);
+});
+
+test('symbol lobes: a petal at the symbol\'s direction, longer when stronger', async () => {
+  const { writeLobe, lobeLength, createLobes, LOBE_SEGMENTS, MAX_LOBES } = await import(new URL('render/lobes.js', STATIC));
+  const n = LOBE_SEGMENTS + 1;
+  const pos = new Float32Array(n * 6), glow = new Float32Array(n * 2);
+  // North (π/2), a quarter turn wide, on a ring of radius 24, 50 long.
+  writeLobe(Math.PI / 2, Math.PI / 2, 24, 50, pos, glow);
+  const mid = (n - 1) / 2; // the middle sample, straight north
+  // three.js axes: north is −Z. Inner vertex on the ring, outer one the full length out.
+  close(pos[mid * 6], 0); close(pos[mid * 6 + 2], -24);
+  close(pos[mid * 6 + 3], 0); close(pos[mid * 6 + 5], -74);
+  // The edges taper to the ring, at direction ± width/2.
+  const edge = Math.hypot(pos[3], pos[5]);
+  close(edge, 24);
+  close(Math.atan2(-pos[5], pos[3]), Math.PI / 4);
+  assert.equal(glow[0], 1); assert.equal(glow[1], 0);
+  assert.ok(lobeLength(1) > lobeLength(0.5) && lobeLength(0.5) > lobeLength(0));
+  close(lobeLength(2), lobeLength(1), 1e-9, 'clamped');
+
+  const lobes = createLobes();
+  lobes.setOpacity(1);
+  lobes.setSymbols([{ direction: 0, width: 0.6, strength: 0.4, voiceIds: [3] }, { direction: 3, width: 0.5, strength: 0.2, voiceIds: [] }], 24);
+  const shown = lobes.group.children.filter((m) => m.visible);
+  assert.equal(shown.length, 2);
+  assert.notEqual(shown[0].material.uniforms.color.value.getHex(), shown[1].material.uniforms.color.value.getHex(),
+    'a symbol with no trails is drawn differently');
+  lobes.setOpacity(0);
+  assert.equal(lobes.group.children.filter((m) => m.visible).length, 0);
+  assert.equal(lobes.group.children.length, MAX_LOBES);
+});
+
+test('gloss: a reading of each symbol, with a question when its trails are gone', async () => {
+  const { compassName, glossText, createGloss } = await import(new URL('render/gloss.js', STATIC));
+  assert.equal(compassName(0), 'east');
+  assert.equal(compassName(Math.PI / 4), 'north-east');
+  assert.equal(compassName(Math.PI / 2), 'north');
+  assert.equal(compassName(Math.PI), 'west');
+  assert.equal(compassName(-Math.PI / 2), 'south');
+  assert.equal(compassName(3.5343), 'west-south-west'); // a bin centre, as a live symbol gave
+  assert.equal(compassName(Math.PI / 8), 'east-north-east');
+  assert.equal(compassName(2 * Math.PI - 0.1), 'east'); // wraps
+  assert.equal(glossText({ direction: 0.785, voiceIds: [2] }), 'food: north-east');
+  assert.equal(glossText({ direction: 0.785, voiceIds: [] }), 'food: north-east? (no trail now)');
+
+  // The DOM part builds under the fake DOM and hides itself with nothing to label.
+  const gloss = createGloss(document.createElement('div'));
+  const camera = new THREE.OrthographicCamera(-256, 256, 256, -256, 1, 2000);
+  gloss.update([], camera, 1, 800, 600);
+});
+
+test('threads: from each symbol to points along the trails that feed it', async () => {
+  const { writeThreads, createThreads, THREADS_PER_TRAIL, MAX_THREAD_VERTICES } = await import(new URL('render/threads.js', STATIC));
+  const trail = Array.from({ length: 11 }, (_, i) => [270 + i * 10, 256, 1, 0.8]); // due east of the nest
+  const voices = [{ id: 3, points: trail }, { id: 4, points: trail }];
+  const ring = { x: 0, y: 1, z: 0, r0: 24 };
+  const out = new Float32Array(MAX_THREAD_VERTICES * 3);
+
+  // A symbol fed by voice 3 only; a symbol whose trails are gone has no threads.
+  const symbols = [{ direction: 0, voiceIds: [3] }, { direction: Math.PI, voiceIds: [] }];
+  let n = writeThreads(out, symbols, voices, ring, 0, 1);
+  assert.equal(n, THREADS_PER_TRAIL * 2, 'flat view: one ring → trail segment per point');
+  // Each thread starts at the lobe's base (east of the nest, on the ring)...
+  close(out[0], 24); close(out[1], 1); close(out[2], 0);
+  // ...and the last one ends at the trail's food end, on the ribbon.
+  const last = (n - 1) * 3;
+  close(out[last], coords.simToX(370)); close(out[last + 1], 1 + 0.6); close(out[last + 2], coords.simToZ(256));
+
+  // Stacked view: each point also drops to the ground.
+  n = writeThreads(out, symbols, voices, { ...ring, y: 121 }, 60, 1);
+  assert.equal(n, THREADS_PER_TRAIL * 4);
+  close(out[3 * 3 + 1], 1, 1e-4, 'the drop ends on the ground');
+
+  // A buffer too small is filled, never overrun, and only with whole segments.
+  const small = new Float32Array(5 * 3);
+  assert.equal(writeThreads(small, symbols, voices, ring, 0, 1) % 2, 0);
+
+  const threads = createThreads();
+  threads.update({ symbols, voices }, ring, 0, 1, 1);
+  assert.equal(threads.object.visible, true);
+  assert.equal(threads.object.geometry.drawRange.count, THREADS_PER_TRAIL * 2);
+  threads.update({ symbols, voices }, ring, 0, 1, 0);
+  assert.equal(threads.object.visible, false);
+});
