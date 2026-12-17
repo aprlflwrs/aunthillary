@@ -7,7 +7,7 @@
 
 import * as THREE from 'three';
 import { simToX, simToZ } from './coords.js';
-import { createLobes } from './lobes.js';
+import { createLobes, lobeLength } from './lobes.js';
 
 const MAX_FOOD = 256;
 const CIRCLE_SEGMENTS = 64;
@@ -66,6 +66,8 @@ export function createMarkers() {
   group.add(ring);
   let ringBaseY = 0; // the ground height at the nest
   let ringLift = 0;  // how far the stacked view lifts the ring above that
+  let symbols = [];  // the latest state's symbols, for the gloss
+  let ringRadius = 0;
 
   /**
    * Updates everything from a state message. `groundY(x, y)` gives the displayed ground
@@ -110,6 +112,8 @@ export function createMarkers() {
     });
     ringGeometry.setDrawRange(0, v);
     lobes.setSymbols(state.symbols, r0);
+    symbols = state.symbols;
+    ringRadius = r0;
     ringGeometry.attributes.position.needsUpdate = true;
   }
 
@@ -125,5 +129,21 @@ export function createMarkers() {
     ring.position.y = ringBaseY + ringLift;
   }
 
-  return { group, setState, setRingOpacity, setRingLift };
+  /**
+   * Where each symbol's gloss goes: a little beyond its lobe's tip, in world coordinates, so the
+   * label follows the ring when the stacked view lifts it. Returns [{ symbol, position }].
+   */
+  const anchors = [];
+  function glossAnchors() {
+    ring.updateMatrixWorld();
+    anchors.length = 0;
+    for (const sym of symbols) {
+      const r = ringRadius + lobeLength(sym.strength) + 12;
+      const position = new THREE.Vector3(r * Math.cos(sym.direction), 0, -r * Math.sin(sym.direction));
+      anchors.push({ symbol: sym, position: ring.localToWorld(position) });
+    }
+    return anchors;
+  }
+
+  return { group, setState, setRingOpacity, setRingLift, glossAnchors };
 }

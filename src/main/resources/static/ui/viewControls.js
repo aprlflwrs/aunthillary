@@ -59,6 +59,7 @@ export function addViewFolder(gui, view) {
   folder.add(p, 'foodGain', 0, 3, 0.05).name('Food pheromone').onChange(apply);
   folder.add(p, 'homeGain', 0, 3, 0.05).name('Home pheromone').onChange(apply);
   folder.add(p, 'highlight').name('Highlight on sound'); // read every frame, nothing to apply
+  folder.add(p, 'gloss').name('Gloss the symbols');
   folder.close();
   return folder;
 }

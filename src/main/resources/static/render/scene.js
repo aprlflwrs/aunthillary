@@ -22,6 +22,7 @@ import { createTerrain } from './terrain.js';
 import { createRibbons } from './ribbons.js';
 import { createMarkers } from './markers.js';
 import { createPulses } from './pulses.js';
+import { createGloss } from './gloss.js';
 import { createCameraState, cameraPose, newPose } from './cameraRig.js';
 import { levelWeights } from './levels.js';
 import { heightAt } from './coords.js';
@@ -34,7 +35,7 @@ const PULSE_FLOOR = 0.35;
 
 /** The renderer's own settings. The tuning panel's View folder edits this object. */
 export function defaultViewParams() {
-  return { antSize: 1.6, ribbonWidth: 3, relief: 1, foodGain: 1, homeGain: 0.6, highlight: true };
+  return { antSize: 1.6, ribbonWidth: 3, relief: 1, foodGain: 1, homeGain: 0.6, highlight: true, gloss: true };
 }
 
 /** Copies a camera pose (from cameraRig.js) onto the matching three.js camera. */
@@ -72,6 +73,7 @@ export function createRenderView(canvas, { onPlaceFood = () => {} } = {}) {
   const ribbons = createRibbons();
   const markers = createMarkers();
   const pulses = createPulses();
+  const gloss = createGloss();
   scene.add(terrain.mesh, ants.mesh, markers.group, ribbons.group, pulses.group);
 
   const params = defaultViewParams();
@@ -133,6 +135,10 @@ export function createRenderView(canvas, { onPlaceFood = () => {} } = {}) {
 
     cameraPose(camState, aspect(), pose);
     activeCamera = applyPose(pose, ortho, perspective);
+    // The gloss labels the lobes at the Symbols level (an HTML overlay, placed after the camera).
+    gloss.setEnabled(params.gloss && running);
+    gloss.update(markers.glossAnchors(), activeCamera, weights.symbols, width, height);
+
     for (const cb of frameCallbacks) cb(activeCamera);
     renderer.render(scene, activeCamera);
   }
@@ -192,7 +198,7 @@ export function createRenderView(canvas, { onPlaceFood = () => {} } = {}) {
         antsDirty = true;
         requestAnimationFrame(frame);
       }
-      if (!visible) running = false;
+      if (!visible) { running = false; gloss.update([], activeCamera, 0, width, height); }
       input.setEnabled(visible);
     },
   };

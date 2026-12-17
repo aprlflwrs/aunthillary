@@ -38,6 +38,12 @@
     #controls .tilt input { width: 100px; }
     #controls .ticks { display: flex; justify-content: space-between; font-size: 11px; color: #888; }
     #controls b { color: #eee; font-weight: 600; }
+    #gloss { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
+    #gloss .gloss-label { position: absolute; left: 0; top: 0; padding: 2px 6px; border-radius: 3px;
+      background: #000a; color: #ffc861; font: italic 13px system-ui, sans-serif; white-space: nowrap; }
+    #gloss .gloss-label.no-trail { color: #9aa6b2; }
+    #gloss .gloss-caption { position: absolute; left: 8px; top: 80px; padding: 3px 8px; border-radius: 4px;
+      background: #0008; color: #aaa; font: italic 12px system-ui, sans-serif; }
   </style>
 </head>
 <body>

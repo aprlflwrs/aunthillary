@@ -358,3 +358,22 @@ test('symbol lobes: a petal at the symbol\'s direction, longer when stronger', a
   assert.equal(lobes.group.children.filter((m) => m.visible).length, 0);
   assert.equal(lobes.group.children.length, MAX_LOBES);
 });
+
+test('gloss: a reading of each symbol, with a question when its trails are gone', async () => {
+  const { compassName, glossText, createGloss } = await import(new URL('render/gloss.js', STATIC));
+  assert.equal(compassName(0), 'east');
+  assert.equal(compassName(Math.PI / 4), 'north-east');
+  assert.equal(compassName(Math.PI / 2), 'north');
+  assert.equal(compassName(Math.PI), 'west');
+  assert.equal(compassName(-Math.PI / 2), 'south');
+  assert.equal(compassName(3.5343), 'west-south-west'); // a bin centre, as a live symbol gave
+  assert.equal(compassName(Math.PI / 8), 'east-north-east');
+  assert.equal(compassName(2 * Math.PI - 0.1), 'east'); // wraps
+  assert.equal(glossText({ direction: 0.785, voiceIds: [2] }), 'food: north-east');
+  assert.equal(glossText({ direction: 0.785, voiceIds: [] }), 'food: north-east? (no trail now)');
+
+  // The DOM part builds under the fake DOM and hides itself with nothing to label.
+  const gloss = createGloss(document.createElement('div'));
+  const camera = new THREE.OrthographicCamera(-256, 256, 256, -256, 1, 2000);
+  gloss.update([], camera, 1, 800, 600);
+});
