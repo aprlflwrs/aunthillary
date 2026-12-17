@@ -8,7 +8,8 @@
 //   ├── markers.group   nest circle, food piles                                  [3]
 //   │   └── ring        heading ring (Symbols level), lifted in the stacked view [4]
 //   ├── ribbons.group   one ribbon per voice, lifted in the stacked view         [2]
-//   └── pulses.group    a pulse where each heard note came from, lifted with them [5]
+//   ├── pulses.group    a pulse where each heard note came from, lifted with them [5]
+//   └── threads.object  lines from each symbol's lobe to its trails (and the ground) [4]
 //
 // Messages only store data and set flags; the frame loop (requestAnimationFrame, at the
 // display's refresh rate) does the work: it writes the newest ant frame into the instance
@@ -23,6 +24,7 @@ import { createRibbons } from './ribbons.js';
 import { createMarkers } from './markers.js';
 import { createPulses } from './pulses.js';
 import { createGloss } from './gloss.js';
+import { createThreads } from './threads.js';
 import { createCameraState, cameraPose, newPose } from './cameraRig.js';
 import { levelWeights } from './levels.js';
 import { heightAt } from './coords.js';
@@ -74,7 +76,8 @@ export function createRenderView(canvas, { onPlaceFood = () => {} } = {}) {
   const markers = createMarkers();
   const pulses = createPulses();
   const gloss = createGloss();
-  scene.add(terrain.mesh, ants.mesh, markers.group, ribbons.group, pulses.group);
+  const threads = createThreads();
+  scene.add(terrain.mesh, ants.mesh, markers.group, ribbons.group, pulses.group, threads.object);
 
   const params = defaultViewParams();
   const camState = createCameraState();
@@ -132,6 +135,7 @@ export function createRenderView(canvas, { onPlaceFood = () => {} } = {}) {
     pulses.setEnabled(params.highlight);
     pulses.update(PULSE_FLOOR + (1 - PULSE_FLOOR) * weights.ribbons, params.relief);
     markers.setRingLift(camState.tilt * 2 * STACK_GAP);
+    threads.update(stateMessage, markers.ringFrame(), ribbons.group.position.y, params.relief, weights.symbols);
 
     cameraPose(camState, aspect(), pose);
     activeCamera = applyPose(pose, ortho, perspective);

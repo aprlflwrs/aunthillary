@@ -145,5 +145,16 @@ export function createMarkers() {
     return anchors;
   }
 
-  return { group, setState, setRingOpacity, setRingLift, glossAnchors };
+  /** The ring's centre in world coordinates and its radius ({ x, y, z, r0 }), for the threads. */
+  const frame = { x: 0, y: 0, z: 0, r0: 0 };
+  function ringFrame() {
+    ring.updateMatrixWorld();
+    frame.x = ring.matrixWorld.elements[12];
+    frame.y = ring.matrixWorld.elements[13];
+    frame.z = ring.matrixWorld.elements[14];
+    frame.r0 = ringRadius;
+    return frame;
+  }
+
+  return { group, setState, setRingOpacity, setRingLift, glossAnchors, ringFrame };
 }

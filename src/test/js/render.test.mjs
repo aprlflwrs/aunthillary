@@ -377,3 +377,37 @@ test('gloss: a reading of each symbol, with a question when its trails are gone'
   const camera = new THREE.OrthographicCamera(-256, 256, 256, -256, 1, 2000);
   gloss.update([], camera, 1, 800, 600);
 });
+
+test('threads: from each symbol to points along the trails that feed it', async () => {
+  const { writeThreads, createThreads, THREADS_PER_TRAIL, MAX_THREAD_VERTICES } = await import(new URL('render/threads.js', STATIC));
+  const trail = Array.from({ length: 11 }, (_, i) => [270 + i * 10, 256, 1, 0.8]); // due east of the nest
+  const voices = [{ id: 3, points: trail }, { id: 4, points: trail }];
+  const ring = { x: 0, y: 1, z: 0, r0: 24 };
+  const out = new Float32Array(MAX_THREAD_VERTICES * 3);
+
+  // A symbol fed by voice 3 only; a symbol whose trails are gone has no threads.
+  const symbols = [{ direction: 0, voiceIds: [3] }, { direction: Math.PI, voiceIds: [] }];
+  let n = writeThreads(out, symbols, voices, ring, 0, 1);
+  assert.equal(n, THREADS_PER_TRAIL * 2, 'flat view: one ring → trail segment per point');
+  // Each thread starts at the lobe's base (east of the nest, on the ring)...
+  close(out[0], 24); close(out[1], 1); close(out[2], 0);
+  // ...and the last one ends at the trail's food end, on the ribbon.
+  const last = (n - 1) * 3;
+  close(out[last], coords.simToX(370)); close(out[last + 1], 1 + 0.6); close(out[last + 2], coords.simToZ(256));
+
+  // Stacked view: each point also drops to the ground.
+  n = writeThreads(out, symbols, voices, { ...ring, y: 121 }, 60, 1);
+  assert.equal(n, THREADS_PER_TRAIL * 4);
+  close(out[3 * 3 + 1], 1, 1e-4, 'the drop ends on the ground');
+
+  // A buffer too small is filled, never overrun, and only with whole segments.
+  const small = new Float32Array(5 * 3);
+  assert.equal(writeThreads(small, symbols, voices, ring, 0, 1) % 2, 0);
+
+  const threads = createThreads();
+  threads.update({ symbols, voices }, ring, 0, 1, 1);
+  assert.equal(threads.object.visible, true);
+  assert.equal(threads.object.geometry.drawRange.count, THREADS_PER_TRAIL * 2);
+  threads.update({ symbols, voices }, ring, 0, 1, 0);
+  assert.equal(threads.object.visible, false);
+});
