@@ -288,7 +288,7 @@ The comparison is fixed in advance, so that tuning cannot quietly decide it. The
 - the share of the time with at least two voices;
 - over the moments with at least two voices, the average length of the opening phrase that pairs of voices share.
 
-If the baseline never has two voices at once, the third number is reported as undefined, not as zero. The first two then carry the result: following is what makes trails exist at all. A blind listening test with classmates was planned here as a fourth measure and was dropped (December 2026): the baseline never has even one voice (see `experiments/RESULTS.md`), so there would be no pairs of clips to compare, and the submission date left no lab session to run it in. The three numbers above carry the comparison; the noise control remains in the client for listening.
+If the baseline never has two voices at once, the third number is reported as undefined, not as zero. The first two then carry the result: following is what makes trails exist at all. A blind listening test with classmates was planned here as a fourth measure and was dropped (December 2026): the baseline never has even one voice (see `experiments/RESULTS.md`), so it could only have compared the colony with the random-path control. The three numbers above carry the comparison; the noise control remains in the client for listening.
 
 | Risk | Likelihood | Fallback |
 |---|---|---|
