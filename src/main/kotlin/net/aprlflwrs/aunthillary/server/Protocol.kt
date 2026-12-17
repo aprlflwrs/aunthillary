@@ -165,6 +165,11 @@ sealed class ClientMessage {
     @SerialName("flood")
     data object Flood : ClientMessage()
 
+    /** One dab of the terrain editor's brush; `tool` is rock, clear, raise or lower. */
+    @Serializable
+    @SerialName("editTerrain")
+    data class EditTerrain(val tool: String, val x: Double, val y: Double, val radius: Double) : ClientMessage()
+
     /** action is pause, resume, step, reset, or speed (with value; 1 is real time). */
     @Serializable
     @SerialName("control")

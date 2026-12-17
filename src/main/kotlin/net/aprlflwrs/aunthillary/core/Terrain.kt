@@ -141,6 +141,48 @@ class Terrain(val size: Int) {
         }
     }
 
+    /**
+     * The terrain editor's brush: changes the disc of [radius] around ([x], [y]).
+     *  - [TerrainTool.ROCK] blocks its cells, except within [keepClear] of ([clearX], [clearY]),
+     *    so the nest can never be walled in;
+     *  - [TerrainTool.CLEAR] unblocks them;
+     *  - [TerrainTool.RAISE] and [TerrainTool.LOWER] add or take away up to [height] from the
+     *    hills, most at the centre and none at the rim (a cosine bump), so painting over the
+     *    same spot builds a smooth hill rather than a step. Ground never goes below 0 or above
+     *    [maxHeight].
+     * Edits change the hills under the mound, so the mound keeps growing on top of them. The
+     * caller must then call [applyMound] (the colony's rebuildTerrain) to update heights and
+     * slopes.
+     */
+    fun paint(
+        tool: TerrainTool, x: Double, y: Double, radius: Double, height: Double, maxHeight: Double,
+        clearX: Double, clearY: Double, keepClear: Double,
+    ) {
+        val c0 = ((x - radius) * invCell).toInt().coerceIn(0, size - 1)
+        val c1 = ((x + radius) * invCell).toInt().coerceIn(0, size - 1)
+        val r0 = ((y - radius) * invCell).toInt().coerceIn(0, size - 1)
+        val r1 = ((y + radius) * invCell).toInt().coerceIn(0, size - 1)
+        for (r in r0..r1) for (c in c0..c1) {
+            val cx = (c + 0.5) * cell
+            val cy = (r + 0.5) * cell
+            val d = StrictMath.sqrt((cx - x) * (cx - x) + (cy - y) * (cy - y))
+            if (d > radius) continue
+            val i = r * size + c
+            when (tool) {
+                TerrainTool.ROCK -> {
+                    val nd = StrictMath.sqrt((cx - clearX) * (cx - clearX) + (cy - clearY) * (cy - clearY))
+                    if (nd > keepClear) blocked[i] = true
+                }
+                TerrainTool.CLEAR -> blocked[i] = false
+                TerrainTool.RAISE, TerrainTool.LOWER -> {
+                    val bump = height * 0.5 * (1 + StrictMath.cos(PI * d / radius))
+                    val signed = if (tool == TerrainTool.RAISE) bump else -bump
+                    hills[i] = (hills[i] + signed).coerceIn(0.0, maxHeight).toFloat()
+                }
+            }
+        }
+    }
+
     /** Recomputes heights as hills plus a cone of [height] and [radius] at the nest. */
     fun applyMound(nestX: Double, nestY: Double, height: Double, radius: Double) {
         for (r in 0 until size) for (c in 0 until size) {
@@ -213,5 +255,14 @@ class Terrain(val size: Int) {
         }
 
         private fun smooth(t: Double) = t * t * (3 - 2 * t)
+    }
+}
+
+/** The terrain editor's tools (see [Terrain.paint]). Their names are the `tool` of an `editTerrain` message. */
+enum class TerrainTool(val wire: String) {
+    ROCK("rock"), CLEAR("clear"), RAISE("raise"), LOWER("lower");
+
+    companion object {
+        fun of(wire: String): TerrainTool? = entries.firstOrNull { it.wire == wire }
     }
 }

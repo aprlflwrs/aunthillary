@@ -27,7 +27,7 @@ import { createGloss } from './gloss.js';
 import { createThreads } from './threads.js';
 import { createCameraState, cameraPose, newPose } from './cameraRig.js';
 import { levelWeights } from './levels.js';
-import { heightAt } from './coords.js';
+import { heightAt, simToX, simToZ } from './coords.js';
 import { attachInput } from './input.js';
 
 /** How far above the ground the stacked view lifts the ribbons; the ring goes twice as high. */
@@ -61,7 +61,7 @@ export function applyPose(pose, ortho, perspective) {
   return cam;
 }
 
-export function createRenderView(canvas, { onPlaceFood = () => {} } = {}) {
+export function createRenderView(canvas, { onPlaceFood = () => {}, onEditTerrain = () => {} } = {}) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   renderer.setClearColor(0x000000, 1);
@@ -148,11 +148,32 @@ export function createRenderView(canvas, { onPlaceFood = () => {} } = {}) {
   }
   requestAnimationFrame(frame);
 
+  // The terrain brush (chosen in the view controls), and its outline under the cursor.
+  let brush = null;
+  const brushOutline = new THREE.LineLoop(
+    new THREE.BufferGeometry().setFromPoints(Array.from({ length: 48 }, (_, i) => {
+      const a = (i / 48) * 2 * Math.PI;
+      return new THREE.Vector3(Math.cos(a), 0, Math.sin(a));
+    })),
+    new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.8, depthTest: false }));
+  brushOutline.renderOrder = 6;
+  brushOutline.visible = false;
+  scene.add(brushOutline);
+  function showBrushAt(p) {
+    brushOutline.visible = !!(brush && p);
+    if (!brushOutline.visible) return;
+    brushOutline.position.set(simToX(p.x), groundY(p.x, p.y) + 0.5, simToZ(p.y));
+    brushOutline.scale.setScalar(brush.radius);
+  }
+
   const input = attachInput(canvas, {
     camState,
     aspect,
     camera: () => activeCamera,
     onPlaceFood,
+    brush: () => brush,
+    onEditTerrain,
+    onHover: showBrushAt,
   });
 
   function refreshParams() {
@@ -187,6 +208,12 @@ export function createRenderView(canvas, { onPlaceFood = () => {} } = {}) {
      * the time being heard on the audio clock (see render/pulses.js).
      */
     setNoteSource(source) { pulses.setSource(source); },
+    /** The terrain brush, { tool, radius }, or null for none (clicks place food again). */
+    setBrush(b) {
+      brush = b;
+      canvas.style.cursor = b ? 'cell' : '';
+      if (!b) brushOutline.visible = false;
+    },
     /** The level of description, 0 (Ants) to 2 (Symbols). */
     setLevel(l) { level = l; },
     /** 0 = flat top-down view, 1 = fully tilted stacked view. */

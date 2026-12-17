@@ -35,6 +35,7 @@ The colony starts with no food. The ants wander, and you hear only soft ticks.
 
 - **Click** the ground to place a pile of food. Ants find it, carry it home and lay a trail back to it. Each strong trail becomes a voice, with up to four at once. Food becomes new ants, so a well-fed colony grows, and when the food runs out it shrinks again.
 - **Scroll** to zoom and **drag** to pan.
+- **Terrain brush** (top) reshapes the ground. Choose Rock, Clear rock, Raise ground or Lower ground and a brush size, then drag on the map; hold still to keep raising or lowering. Right-drag still pans. Set it back to Off to place food again. Trails bend around rocks and over hills, and so do their melodies.
 - **Level** (top left) chooses the level of description, for both picture and sound:
   - **Ants**: every ant, and their ticks.
   - **Signals**: each trail as a coloured ribbon, and its melody. Whenever a voice plays a note, the point on its trail the note was read from pulses in the voice's colour.

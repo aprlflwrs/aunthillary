@@ -8,6 +8,7 @@ import net.aprlflwrs.aunthillary.core.Nest
 import net.aprlflwrs.aunthillary.core.Params
 import net.aprlflwrs.aunthillary.core.PheromoneView
 import net.aprlflwrs.aunthillary.core.Symbol
+import net.aprlflwrs.aunthillary.core.TerrainTool
 import net.aprlflwrs.aunthillary.core.TerrainView
 import net.aprlflwrs.aunthillary.core.Voice
 import net.aprlflwrs.aunthillary.core.World
@@ -106,6 +107,9 @@ class FakeColony(private val seed: Long) : Colony {
         addTrail(angle, distance, parent = null, branchAt = 0.0, lifePhase = lifePhase)
         updateTrails()
     }
+
+    /** The fake colony keeps its hand-made ground: editing it is ignored. */
+    override fun editTerrain(tool: TerrainTool, x: Double, y: Double, radius: Double) {}
 
     override fun flood() {
         // Every voice dies at once and returns later on a staggered cycle; the mound erodes.

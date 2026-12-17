@@ -12,6 +12,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.yield
 import net.aprlflwrs.aunthillary.core.AntBuffer
 import net.aprlflwrs.aunthillary.core.Colony
+import net.aprlflwrs.aunthillary.core.TerrainTool
 import net.aprlflwrs.aunthillary.core.Voice
 import net.aprlflwrs.aunthillary.core.World
 import net.aprlflwrs.aunthillary.trails.DetectorInput
@@ -118,6 +119,8 @@ class TickLoop(private val colony: Colony, private val trails: TrailHook? = null
                 is ClientMessage.PlaceFood -> colony.placeFood(action.x, action.y)
                 is ClientMessage.SetParam -> colony.params.set(action.key, action.value)
                 ClientMessage.Flood -> { colony.flood(); forgetTrails() }
+                // An unknown tool is ignored, like any other message that doesn't make sense.
+                is ClientMessage.EditTerrain -> TerrainTool.of(action.tool)?.let { colony.editTerrain(it, action.x, action.y, action.radius) }
                 is ClientMessage.Control -> when (action.action) {
                     "pause" -> paused = true
                     "resume" -> paused = false

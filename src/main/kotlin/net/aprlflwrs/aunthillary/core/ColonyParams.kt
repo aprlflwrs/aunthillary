@@ -153,6 +153,9 @@ class ColonyParams(val params: Params) {
     val rockRadius = p("terrain.rockRadius", "Largest rock radius (units, on reset)", "Terrain", 1.0, 40.0, 0.5, 8.0)
     /** No rocks within this distance of the nest. */
     val rockClearance = p("terrain.rockClearance", "Rock-free radius round the nest (on reset)", "Terrain", 0.0, 200.0, 1.0, 40.0)
+    // The terrain editor's brush (Terrain.paint). Edits are logged, so a replay redoes them.
+    val brushHeight = p("terrain.brushHeight", "Editor: height per dab (units)", "Terrain", 0.1, 10.0, 0.1, 1.0)
+    val editMaxHeight = p("terrain.editMaxHeight", "Editor: highest ground (units)", "Terrain", 1.0, 100.0, 1.0, 40.0)
     /**
      * A ring of rock round the nest with a few gates (see [Terrain.addNestRing]), so trails
      * heading the same way share a trunk through a gate. 0 = off: the terrain is exactly as without it.
