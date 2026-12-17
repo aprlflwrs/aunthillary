@@ -114,3 +114,38 @@ parameter is kept so the experiment can be repeated.
 
 The second pile's fate in seeds 3–5 echoes the comparison's pile B: once one trail is strong,
 a second pile nearby in direction often fails to get a lasting trail of its own.
+
+## Lesion test with a stronger heading pull (`lesion-pull.sh`), 2026-12-17
+
+Build `154fa42`. `lesion.sh` unchanged (runner defaults, seeds 1–10), with `ants.headingPull`
+at 0.3 (the default, as a control), 1.0 and 2.0 rad/s. Every pair was bit-identical at the
+lesion.
+
+| headingPull | Found, intact / flattened (mean s) | Intact faster | Paired difference ± SE | Share toward it at the new food, intact / flat (mean) | Searchers out there, intact / flat (mean) | Seeds whose old trail faded in both runs |
+|---|---|---|---|---|---|---|
+| 0.3 | 46.1 / 52.2 | 8 of 10 | 6.1 ± 5.0 s | 0.193 / 0.047 | 0.031 / 0.023 | 10 |
+| 1.0 | 29.8 / 32.3 | 6 of 10 | 2.5 ± 3.6 s | 0.030 / 0.030 | 0.059 / 0.044 | 2 |
+| 2.0 | 22.3 / 23.3 | 7 of 10 | 1.0 ± 0.8 s | 0.030 / 0.030 | 0.103 / 0.097 | 0 |
+
+The 0.3 control reproduced `lesion.sh` seed for seed.
+
+**Reading.** A stronger pull does not make the symbol's effect measurable; it breaks the test's
+two preconditions instead. First, the symbol does not survive the wait: at 1.0 and 2.0 the
+share of headings toward the old food has fallen to 0.030 in both runs by the time the new
+food appears (below an even spread's 0.0625), and the symbol's strength is 0.00, so intact and
+flattened colonies hold the same (absent) belief. Second, the old trail does not fade: it is
+still linked to the nest in most runs (in 8 of 10 seeds at 1.0 and all 10 at 2.0, in at least
+one of the pair), so the new food is found along the old trail, which is why every time is
+shorter. The small differences that remain cannot be the symbol's, since there is none left.
+
+A likely mechanism, not separately tested: with a strong pull, ants that prefer the old
+direction actually walk it, find nothing, and come home empty-handed, and each empty-handed
+return counts against that direction. More evidence arrives sooner, so the colony unlearns
+faster. That is the design working as intended (the distribution changes with evidence), but
+it means a stronger pull trades the symbol's persistence for its reach. At the default pull the
+symbol persists and reaches the ants' preferences, but barely their paths; above it, the paths
+follow but the symbol is gone before the test asks anything of it.
+
+`ants.headingPull` stays at 0.3. The lesion result stands as recorded above: a symbol that
+survives and steers preferences, with an effect on finding food that is not distinguished from
+noise.
