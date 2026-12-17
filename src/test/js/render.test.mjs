@@ -293,3 +293,38 @@ test('scene parts build and take messages without a GPU', async () => {
     headings: new Array(16).fill(1 / 16), symbols: [{ direction: 0.8, width: 0.6, strength: 0.4 }], voices: [],
   }, () => 0);
 });
+
+test('highlight on sound: which notes pulse, and how', async () => {
+  const { activePulses, pulseShape, createPulses, PULSE_SECONDS, MAX_PULSES } = await import(new URL('render/pulses.js', STATIC));
+  const note = (time, extra = {}) => ({ time, duration: 0.2, slot: 0, x: 300, y: 260, height: 2, velocity: 0.7, ...extra });
+  const notes = [note(0.0), note(0.5, { muted: true }), note(0.8, { duration: 3 }), note(1.0, { slot: 2 }), note(1.5)];
+
+  // At 1.2 s: 0.0 has faded and ended; 0.5 is muted; 0.8 still sounds; 1.0 is spreading;
+  // 1.5 is booked but not heard yet. Newest first.
+  assert.deepEqual(activePulses(notes, 1.2).map((n) => n.time), [1.0, 0.8]);
+  // A long note keeps its pulse after its ring has faded, until it ends.
+  assert.deepEqual(activePulses(notes, 3.5).map((n) => n.time), [0.8]);
+  assert.equal(activePulses(notes, 1.2, 1).length, 1, 'capped at max');
+  assert.deepEqual(activePulses([], 5), []);
+
+  // The ring spreads and fades; the dot shows only while the note sounds.
+  const start = pulseShape(0, 0.2), mid = pulseShape(PULSE_SECONDS / 2, 0.2), end = pulseShape(PULSE_SECONDS, 0.2);
+  assert.ok(start.ringRadius < mid.ringRadius && mid.ringRadius < end.ringRadius);
+  assert.ok(start.ringAlpha > mid.ringAlpha && end.ringAlpha === 0);
+  assert.ok(start.dotAlpha > 0 && mid.dotAlpha === 0);
+  assert.ok(pulseShape(0, 1, 1).ringAlpha > pulseShape(0, 1, 0).ringAlpha, 'louder is brighter');
+
+  // The three.js part places a pulse at the note's point, in its slot's colour.
+  const pulses = createPulses();
+  pulses.setSource({ notes, now: () => 1.2 });
+  pulses.update(1, 2);
+  const visible = pulses.group.children.filter((m) => m.visible);
+  assert.ok(visible.length >= 2 && visible.length <= 4);
+  const p = visible[0];
+  close(p.position.x, coords.simToX(300)); close(p.position.z, coords.simToZ(260)); close(p.position.y, 2 * 2 + 0.9);
+  assert.equal('#' + p.material.color.getHexString(), slotColor(2));
+  pulses.setEnabled(false);
+  pulses.update(1, 2);
+  assert.equal(pulses.group.children.filter((m) => m.visible).length, 0, 'switched off');
+  assert.equal(pulses.group.children.length, MAX_PULSES * 2);
+});

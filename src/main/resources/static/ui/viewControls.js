@@ -58,6 +58,7 @@ export function addViewFolder(gui, view) {
   folder.add(p, 'relief', 0, 10, 0.5).name('Terrain relief').onChange(apply);
   folder.add(p, 'foodGain', 0, 3, 0.05).name('Food pheromone').onChange(apply);
   folder.add(p, 'homeGain', 0, 3, 0.05).name('Home pheromone').onChange(apply);
+  folder.add(p, 'highlight').name('Highlight on sound'); // read every frame, nothing to apply
   folder.close();
   return folder;
 }

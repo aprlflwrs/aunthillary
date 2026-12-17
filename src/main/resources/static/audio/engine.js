@@ -174,11 +174,16 @@ export function createSoundEngine({ panel = null, audioContext = null, destinati
     },
     getLevel: () => level,
 
+    /**
+     * The time on the audio clock that is being heard now: it lags the clock by the output
+     * latency. The piano roll and highlight on sound both draw against it.
+     */
+    heardTime: () => ctx.currentTime - (ctx.outputLatency || ctx.baseLatency || 0),
+
     /** Starts drawing the piano roll into a canvas. Returns { stop }. */
     attachPianoRoll(canvas) {
       return createPianoRoll(canvas, {
-        // The time being heard lags the audio clock by the output latency.
-        now: () => ctx.currentTime - (ctx.outputLatency || ctx.baseLatency || 0),
+        now: () => engine.heardTime(),
         notes: conductor.noteLog,
         seconds: () => p.rollSeconds,
       });

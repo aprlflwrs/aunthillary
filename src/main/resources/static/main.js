@@ -101,6 +101,9 @@ join.addEventListener('click', async () => {
   join.remove();
 });
 
+// Highlight on sound: the view pulses where each note heard came from, using the same note log.
+view.setNoteSource({ notes: engine.noteLog, now: engine.heardTime });
+
 // The piano roll along the bottom, drawn from the very notes the engine plays.
 engine.attachPianoRoll(document.getElementById('roll'));
 const rollUi = { show: true };
