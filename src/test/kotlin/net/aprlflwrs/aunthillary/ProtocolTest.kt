@@ -126,6 +126,7 @@ class ProtocolTest {
         assertEquals(ClientMessage.PlaceFood(400.0, 310.0), Protocol.decodeClientMessage("""{"type":"placeFood","x":400.0,"y":310.0}"""))
         assertEquals(ClientMessage.SetParam("pheromone.evaporation", 0.08), Protocol.decodeClientMessage("""{"type":"setParam","key":"pheromone.evaporation","value":0.08}"""))
         assertEquals(ClientMessage.Flood, Protocol.decodeClientMessage("""{"type":"flood"}"""))
+        assertEquals(ClientMessage.EditTerrain("rock", 300.0, 200.0, 6.0), Protocol.decodeClientMessage("""{"type":"editTerrain","tool":"rock","x":300,"y":200,"radius":6}"""))
         assertEquals(ClientMessage.Control("pause"), Protocol.decodeClientMessage("""{"type":"control","action":"pause"}"""))
         assertEquals(ClientMessage.Control("speed", 4.0), Protocol.decodeClientMessage("""{"type":"control","action":"speed","value":4}"""))
         assertNull(Protocol.decodeClientMessage("""{"type":"nonsense"}"""))

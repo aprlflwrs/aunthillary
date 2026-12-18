@@ -23,6 +23,8 @@ sealed class Action {
     data class RemoveFood(val id: Int) : Action()
     /** Forgets the heading distribution (the lesion). */
     data object FlattenHeadings : Action()
+    /** One dab of the terrain editor's brush. */
+    data class EditTerrain(val tool: TerrainTool, val x: Double, val y: Double, val radius: Double) : Action()
 }
 
 data class LoggedAction(val tick: Long, val action: Action) {
@@ -33,6 +35,7 @@ data class LoggedAction(val tick: Long, val action: Action) {
         is Action.SetParam -> "$tick setParam ${action.key} ${action.value}"
         is Action.RemoveFood -> "$tick removeFood ${action.id}"
         Action.FlattenHeadings -> "$tick flattenHeadings"
+        is Action.EditTerrain -> "$tick editTerrain ${action.tool.wire} ${action.x} ${action.y} ${action.radius}"
     }
 
     companion object {
@@ -46,6 +49,10 @@ data class LoggedAction(val tick: Long, val action: Action) {
                 "setParam" -> Action.SetParam(f[2], f[3].toDouble())
                 "removeFood" -> Action.RemoveFood(f[2].toInt())
                 "flattenHeadings" -> Action.FlattenHeadings
+                "editTerrain" -> Action.EditTerrain(
+                    requireNotNull(TerrainTool.of(f[2])) { "Unknown terrain tool '${f[2]}' in: $line" },
+                    f[3].toDouble(), f[4].toDouble(), f[5].toDouble(),
+                )
                 else -> throw IllegalArgumentException("Unknown action '${f[1]}' in: $line")
             }
             return LoggedAction(tick, action)

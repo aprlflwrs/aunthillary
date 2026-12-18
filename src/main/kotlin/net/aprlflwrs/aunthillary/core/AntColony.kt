@@ -161,6 +161,17 @@ class AntColony(
         rebuildTerrain()
     }
 
+    override fun editTerrain(tool: TerrainTool, x: Double, y: Double, radius: Double) {
+        record(Action.EditTerrain(tool, x, y, radius))
+        if (x !in 0.0..World.SIZE || y !in 0.0..World.SIZE) return
+        // Rocks keep out of the nest's hub, so the colony can never be walled in.
+        terrain.paint(
+            tool, x, y, radius.coerceIn(1.0, MAX_BRUSH), p.brushHeight.value, p.editMaxHeight.value,
+            nestX, nestY, p.hubRadius.value,
+        )
+        rebuildTerrain()
+    }
+
     override fun reset() {
         record(Action.Reset)
         resetInternal()
@@ -194,6 +205,7 @@ class AntColony(
         is Action.SetParam -> setParam(action.key, action.value)
         is Action.RemoveFood -> removeFood(action.id)
         Action.FlattenHeadings -> flattenHeadings()
+        is Action.EditTerrain -> editTerrain(action.tool, action.x, action.y, action.radius)
     }
 
     private fun record(action: Action) {
@@ -349,7 +361,10 @@ class AntColony(
         var y = w.y0 + w.s * step
         if (x < EDGE || x > World.SIZE - EDGE) { w.h = PI - w.h; x = x.coerceIn(EDGE, World.SIZE - EDGE) }
         if (y < EDGE || y > World.SIZE - EDGE) { w.h = -w.h; y = y.coerceIn(EDGE, World.SIZE - EDGE) }
-        if (terrain.isBlocked(x, y)) {
+        // An ant already standing on rock (the terrain editor painted it there) may walk on, so it
+        // can get out; otherwise it would turn on the spot forever. The second check runs only
+        // when the step lands on rock, so a colony without edits behaves exactly as before.
+        if (terrain.isBlocked(x, y) && !terrain.isBlocked(w.x0, w.y0)) {
             // Stay put and turn somewhere between a right angle and right round.
             x = w.x0; y = w.y0
             val side = if (rng.nextBoolean()) 1 else -1
@@ -816,5 +831,7 @@ class AntColony(
 
         /** Ants keep this far inside the world's edge. */
         private const val EDGE = 0.5
+        /** The terrain editor's largest brush radius, in world units. */
+        const val MAX_BRUSH = 60.0
     }
 }

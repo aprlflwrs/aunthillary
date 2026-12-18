@@ -21,6 +21,7 @@ let antFrames = 0;
 // on, and is handed no ants while it is hidden: its own frame loop draws every ant it has.
 const view = createRenderView(document.getElementById('view'), {
   onPlaceFood: (x, y) => connection.send({ type: 'placeFood', x, y }),
+  onEditTerrain: (tool, x, y, radius) => connection.send({ type: 'editTerrain', tool, x, y, radius }),
 });
 let debugView = null;
 let debugOn = false;
@@ -112,6 +113,7 @@ viewFolder.add(rollUi, 'show').name('Piano roll').onChange((on) => document.body
 createViewControls(document.getElementById('controls'), {
   onTilt: (t) => view.setTilt(t),
   onDebugView: setDebugView,
+  onBrush: (b) => view.setBrush(b),
 });
 
 // The level of description drives the picture here, and the sound in Phase 2.

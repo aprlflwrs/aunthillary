@@ -1,5 +1,6 @@
 // The on-screen view controls along the top of the page: the level slider (Ants, Signals,
-// Symbols), the tilt control for the stacked view, and the toggle to the 2D debug view.
+// Symbols), the tilt control for the stacked view, the terrain brush, and the toggle to the 2D
+// debug view.
 // Plus the View folder of the tuning panel, which holds the renderer's own settings.
 //
 // The level and tilt are deliberately not in the tuning panel: they are how the viewer is
@@ -12,7 +13,7 @@ import { levelName } from '../render/levels.js';
  * Builds the controls into `container`. `onTilt(t)` gets 0 (flat) to 1 (tilted), and
  * `onDebugView(on)` is called when the 2D debug view is switched on or off.
  */
-export function createViewControls(container, { onTilt, onDebugView }) {
+export function createViewControls(container, { onTilt, onDebugView, onBrush = () => {} }) {
   container.innerHTML = `
     <label class="control level">
       <span class="label">Level <b data-name></b></span>
@@ -23,6 +24,19 @@ export function createViewControls(container, { onTilt, onDebugView }) {
       <span class="label">Tilt</span>
       <input type="range" min="0" max="1" step="0.01" value="0" data-tilt>
     </label>
+    <label class="control brush">
+      <span class="label">Terrain brush</span>
+      <span class="row">
+        <select data-tool>
+          <option value="">Off (click places food)</option>
+          <option value="rock">Rock</option>
+          <option value="clear">Clear rock</option>
+          <option value="raise">Raise ground</option>
+          <option value="lower">Lower ground</option>
+        </select>
+        <input type="range" min="2" max="40" step="1" value="8" data-radius title="Brush size (world units)">
+      </span>
+    </label>
     <label class="control debug">
       <input type="checkbox" data-debug> 2D debug view
     </label>
@@ -31,6 +45,8 @@ export function createViewControls(container, { onTilt, onDebugView }) {
   const name = container.querySelector('[data-name]');
   const tilt = container.querySelector('[data-tilt]');
   const debug = container.querySelector('[data-debug]');
+  const tool = container.querySelector('[data-tool]');
+  const radius = container.querySelector('[data-radius]');
 
   level.addEventListener('input', () => setLevel(Number(level.value)));
   onLevelChange((l) => {
@@ -38,6 +54,10 @@ export function createViewControls(container, { onTilt, onDebugView }) {
     name.textContent = levelName(l);
   });
   tilt.addEventListener('input', () => onTilt(Number(tilt.value)));
+  // The brush is { tool, radius } while a tool is chosen, and null when it is off.
+  const brushChanged = () => onBrush(tool.value ? { tool: tool.value, radius: Number(radius.value) } : null);
+  tool.addEventListener('change', brushChanged);
+  radius.addEventListener('input', brushChanged);
   debug.addEventListener('change', () => {
     // Tilt means nothing in the 2D view.
     tilt.disabled = debug.checked;

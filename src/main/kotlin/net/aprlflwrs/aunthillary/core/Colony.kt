@@ -21,6 +21,9 @@ interface Colony {
 
     fun flood()
 
+    /** One dab of the terrain editor's brush, a disc of [radius] around ([x], [y]) (see [Terrain.paint]). */
+    fun editTerrain(tool: TerrainTool, x: Double, y: Double, radius: Double)
+
     /** Restarts the colony from its seed. Parameter values are kept. */
     fun reset()
 

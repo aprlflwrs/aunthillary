@@ -4,6 +4,7 @@ import net.aprlflwrs.aunthillary.core.Action
 import net.aprlflwrs.aunthillary.core.ActionLog
 import net.aprlflwrs.aunthillary.core.AntColony
 import net.aprlflwrs.aunthillary.core.Replayer
+import net.aprlflwrs.aunthillary.core.TerrainTool
 import net.aprlflwrs.aunthillary.core.World
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
@@ -28,6 +29,10 @@ class ReplayTest {
         c.placeFood(380.0, 300.0)
         c.placeFood(150.0, 360.0)
         run(20)
+        // Terrain edits, including a rock painted over the busy area next to the nest's hub,
+        // where ants are standing and must walk out.
+        c.editTerrain(TerrainTool.ROCK, 280.0, 256.0, 10.0)
+        c.editTerrain(TerrainTool.RAISE, 380.0, 300.0, 30.0)
         c.params.set("pheromone.evaporation", 0.1)
         c.setParam("ants.wander", 1.5)
         run(5)

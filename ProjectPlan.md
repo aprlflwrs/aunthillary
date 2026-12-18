@@ -207,8 +207,11 @@ Each field is one contiguous block, so the browser reads it as a typed array wit
 { "type": "placeFood", "x": 400.0, "y": 310.0 }
 { "type": "setParam", "key": "pheromone.evaporation", "value": 0.08 }
 { "type": "flood" }
+{ "type": "editTerrain", "tool": "rock", "x": 300.0, "y": 200.0, "radius": 8.0 }
 { "type": "control", "action": "pause" }
 ```
+
+`editTerrain` is one dab of the terrain editor's brush, a disc of `radius` world units (clamped to 1–60) around (`x`, `y`). `tool` is `rock` (blocks the disc, except within the nest's hub, so the colony can never be walled in), `clear` (unblocks it), `raise` or `lower` (adds or takes away up to `terrain.brushHeight` from the ground, most at the centre and none at the rim, never below 0 or above `terrain.editMaxHeight`). An unknown tool is ignored. Like every action it is logged with its tick, so replays redo it, and the terrain frame is resent (at most once a second). The client dabs again as a stroke moves on, and raise and lower repeat while the button is held. An ant standing where rock is painted may walk off it.
 
 The `control` action is one of `pause`, `resume`, `step` or `reset`, or `speed` with a `value` (1 is real time). Presets are kept by the browser: loading a preset sends one `setParam` per server parameter and sets the client's own parameters directly.
 
@@ -267,6 +270,7 @@ A flood control, inspired by the fate of the colony Fermant (pp. 337–338), sca
 The end user runs `java -jar aunthillary.jar`, which starts a colony at localhost, and opens it in a browser. They can:
 
 - Place food by clicking, which feeds the colony: each pile is finite, and ants turn it into new ants, new trails and new voices.
+- Reshape the ground with a terrain brush: paint rocks or clear them, and raise or lower hills, to see how trails and their melodies bend around what the colony meets.
 - Move the level-of-description slider between Ants, Signals and Symbols, and zoom and tilt the camera independently of it.
 - Mute individual voices to isolate one trail's melody.
 - Switch between mappings to hear the same colony expressed in different ways.

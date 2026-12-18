@@ -411,3 +411,10 @@ test('threads: from each symbol to points along the trails that feed it', async 
   threads.update({ symbols, voices }, ring, 0, 1, 0);
   assert.equal(threads.object.visible, false);
 });
+
+test('terrain brush: dabs are spaced along a stroke', async () => {
+  const { shouldDab, DAB_SPACING } = await import(new URL('render/input.js', STATIC));
+  assert.equal(shouldDab(null, 10, 10, 8), true, 'a stroke starts with a dab');
+  assert.equal(shouldDab({ x: 10, y: 10 }, 10 + DAB_SPACING * 8 - 0.01, 10, 8), false);
+  assert.equal(shouldDab({ x: 10, y: 10 }, 10, 10 + DAB_SPACING * 8 + 0.01, 8), true);
+});
