@@ -50,7 +50,7 @@ export function createMarkers() {
   const m = new THREE.Matrix4();
 
   // Heading ring: one LineSegments buffer for the circle and the spokes, and the lobes.
-  // Its group is lifted when the view tilts (the top plane of the stacked view).
+  // Its group is lifted when the view tilts (see scene.js).
   const ring = new THREE.Group();
   const ringPositions = new Float32Array(RING_VERTICES * 3);
   const ringGeometry = new THREE.BufferGeometry();
@@ -65,7 +65,7 @@ export function createMarkers() {
   ring.add(lobes.group);
   group.add(ring);
   let ringBaseY = 0; // the ground height at the nest
-  let ringLift = 0;  // how far the stacked view lifts the ring above that
+  let ringLift = 0;  // how far tilting raises the ring above that
   let symbols = [];  // the latest state's symbols, for the gloss
   let ringRadius = 0;
 
@@ -123,7 +123,7 @@ export function createMarkers() {
     lobes.setOpacity(o);
   }
 
-  /** Lifts the ring above the ground, for the stacked view. */
+  /** Raises the ring above the ground, for the tilted view. */
   function setRingLift(lift) {
     ringLift = lift;
     ring.position.y = ringBaseY + ringLift;
@@ -131,7 +131,7 @@ export function createMarkers() {
 
   /**
    * Where each symbol's gloss goes: a little beyond its lobe's tip, in world coordinates, so the
-   * label follows the ring when the stacked view lifts it. Returns [{ symbol, position }].
+   * label follows the ring when tilting raises it. Returns [{ symbol, position }].
    */
   const anchors = [];
   function glossAnchors() {

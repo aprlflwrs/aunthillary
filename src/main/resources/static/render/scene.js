@@ -6,10 +6,10 @@
 //   ├── terrain.mesh    ground from the terrain frame, pheromone textures on it  [0]
 //   ├── ants.mesh       one InstancedMesh, one instance per ant                  [1]
 //   ├── markers.group   nest circle, food piles                                  [3]
-//   │   └── ring        heading ring (Symbols level), lifted in the stacked view [4]
-//   ├── ribbons.group   one ribbon per voice, lifted in the stacked view         [2]
-//   ├── pulses.group    a pulse where each heard note came from, lifted with them [5]
-//   └── threads.object  lines from each symbol's lobe to its trails (and the ground) [4]
+//   │   └── ring        heading ring (Symbols level), raised when the view tilts [4]
+//   ├── ribbons.group   one ribbon per voice, lying on the ground                [2]
+//   ├── pulses.group    a pulse where each heard note came from, on the ribbons  [5]
+//   └── threads.object  lines from each symbol's lobe to its trails              [4]
 //
 // Messages only store data and set flags; the frame loop (requestAnimationFrame, at the
 // display's refresh rate) does the work: it writes the newest ant frame into the instance
@@ -30,8 +30,8 @@ import { levelWeights } from './levels.js';
 import { heightAt, simToX, simToZ } from './coords.js';
 import { attachInput } from './input.js';
 
-/** How far above the ground the stacked view lifts the ribbons; the ring goes twice as high. */
-const STACK_GAP = 60;
+/** How far above the ground a full tilt raises the heading ring. */
+const RING_LIFT = 60;
 /** The pulses' opacity where the ribbons are hidden (the Ants level). */
 const PULSE_FLOOR = 0.35;
 
@@ -123,17 +123,15 @@ export function createRenderView(canvas, { onPlaceFood = () => {}, onEditTerrain
     ribbons.setOpacity(weights.ribbons);
     markers.setRingOpacity(weights.symbols);
 
-    // The stacked view: tilting lifts the ribbons and the ring onto planes above the ground.
-    ribbons.group.position.y = camState.tilt * STACK_GAP;
-    pulses.group.position.y = ribbons.group.position.y;
-
     // Highlight on sound. The pulses follow the ribbons' level, but never fade below PULSE_FLOOR:
     // the voices are still heard at the Ants level (faintly) and the Symbols level (fully), and
     // a note should always show where it came from.
     pulses.setEnabled(params.highlight);
     pulses.update(PULSE_FLOOR + (1 - PULSE_FLOOR) * weights.ribbons, params.relief);
-    markers.setRingLift(camState.tilt * 2 * STACK_GAP);
-    threads.update(stateMessage, markers.ringFrame(), ribbons.group.position.y, params.relief, weights.symbols);
+    // Tilting raises only the ring. It is a description of the colony, not a place in it, so it
+    // floats above; the trails are places, so their ribbons and pulses stay on the ground.
+    markers.setRingLift(camState.tilt * RING_LIFT);
+    threads.update(stateMessage, markers.ringFrame(), params.relief, weights.symbols);
 
     cameraPose(camState, aspect(), pose);
     activeCamera = applyPose(pose, ortho, perspective);
@@ -214,7 +212,7 @@ export function createRenderView(canvas, { onPlaceFood = () => {}, onEditTerrain
     },
     /** The level of description, 0 (Ants) to 2 (Symbols). */
     setLevel(l) { level = l; },
-    /** 0 = flat top-down view, 1 = fully tilted stacked view. */
+    /** 0 = flat top-down view, 1 = fully tilted. */
     setTilt(t) { camState.tilt = Math.min(1, Math.max(0, t)); },
     /** How many frames were drawn since the last call (the status line shows it once a second). */
     takeFrameCount() { const n = framesDrawn; framesDrawn = 0; return n; },
