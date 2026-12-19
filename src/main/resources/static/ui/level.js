@@ -4,7 +4,7 @@
 // engine can use it without depending on the renderer.
 //
 //   import { getLevel, onLevelChange } from './ui/level.js';
-//   const stop = onLevelChange((level) => engine.setLevel(level));   // Phase 2 wires this
+//   const stop = onLevelChange((level) => engine.setLevel(level));
 //
 // The callback is also called once straight away with the current level, so a late
 // subscriber starts in step. onLevelChange returns a function that unsubscribes.

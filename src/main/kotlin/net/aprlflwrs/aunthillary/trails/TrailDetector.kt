@@ -155,7 +155,7 @@ class TrailDetector(params: Params, var debugDir: File? = null) {
             val ok = route != null && accepts(route, keepBar, cfg, size, cell)
             accepted[v.foodId] = ok
             if (ok) {
-                v.route = route!!
+                v.route = route
                 survivors += v
             }
         }

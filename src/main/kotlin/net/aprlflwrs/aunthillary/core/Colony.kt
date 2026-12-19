@@ -3,8 +3,8 @@ package net.aprlflwrs.aunthillary.core
 import kotlinx.serialization.Serializable
 
 /**
- * What the server needs from a colony. The fake colony (server/FakeColony.kt) implements it
- * now; the real simulation implements it in Phase 1. The server never knows which it has.
+ * What the server needs from a colony. The real simulation ([AntColony]) implements it, and so
+ * does a hand-made stand-in (server/FakeColony.kt) for working on the browser side alone.
  *
  * Everything here is called from the tick loop's single thread only.
  */

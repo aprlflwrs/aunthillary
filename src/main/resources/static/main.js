@@ -87,7 +87,7 @@ createViewControls(document.getElementById('controls'), {
   onBrush: (b) => view.setBrush(b),
 });
 
-// The level of description drives the picture here, and the sound in Phase 2.
+// The level of description drives both the picture and the sound.
 onLevelChange((level) => view.setLevel(level));
 onLevelChange((level) => engine.setLevel(level));
 

@@ -115,7 +115,7 @@ class AntColony(
     var totalEaten = 0.0; private set
 
     /**
-     * **Phase 2 hook.** The trail detector's latest voices. The colony never reads them except
+     * The trail detector's latest voices, set from outside (by the tick loop or the headless runner). The colony never reads them except
      * to fill in each symbol's `voiceIds` and to pass them through in [state]; nothing they
      * contain feeds back into the simulation, so setting them can't affect a replay.
      */

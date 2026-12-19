@@ -4,8 +4,8 @@
 // whose rate rises with the density of ants, and each tick is booked through the same lookahead
 // scheduler as the notes.
 //
-// "Nearby" activity: by default the whole world counts. Phase 2 can call setFocus with the
-// camera's view (a centre and radius in world units) so that only the ants on screen tick.
+// "Nearby" activity: the whole world counts. setFocus can limit it to a circle (a centre and radius
+// in world units), but the app doesn't use that.
 
 import { WORLD_SIZE } from '../net/protocol.js';
 

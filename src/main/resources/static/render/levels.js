@@ -4,7 +4,7 @@
 // table in the Visualization Plan:
 //   Ants     every ant drawn; pheromone faint
 //   Signals  ants fade; trails drawn as coloured ribbons, one colour per voice
-//   Symbols  trails fade; the heading ring (with its lobes, in Phase 4) around the hill
+//   Symbols  trails fade; the heading ring and its lobes around the hill
 //
 // Each layer has its own curve, and between the named levels everything blends linearly, so
 // moving the slider crossfades rather than switches. Nothing goes fully to zero except the

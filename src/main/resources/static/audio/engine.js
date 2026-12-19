@@ -13,8 +13,9 @@
 //   organ point oscillators ─► organ GainNode (volume × level) ──────────────────────┼─► master ─► compressor ─► destination
 //   symbol tones oscillators ─► symbols GainNode (volume × level) ───────────────────┘
 //
-// Each voice's GainNode is its own output, so Phase 2 can route it into a Three.js
-// PositionalAudio placed at its trail (detachVoiceOutput), and the level mix still applies to it.
+// Each voice's GainNode is its own output, so render/spatialAudio.js can route it into
+// a Three.js PositionalAudio placed at its trail (detachVoiceOutput), and the level mix still
+// applies to it.
 // The logic that turns voices into notes is in conductor.js; this file is the Web Audio glue.
 
 import { createConductor } from './conductor.js';
@@ -38,8 +39,8 @@ const FOLLOW = 0.5;
 const TICK_BOOST = 2;
 
 /**
- * Creates the engine. `audioContext` should be the Three.js AudioListener's context once the
- * renderer exists (listener.context), so positional audio shares it; `destination` defaults to
+ * Creates the engine. `audioContext` should be the Three.js AudioListener's context
+ * (listener.context), so positional audio shares it; `destination` defaults to
  * the context's destination (pass listener.getInput() to go through the listener).
  */
 export function createSoundEngine({ panel = null, audioContext = null, destination = null, params = {} } = {}) {
@@ -125,7 +126,7 @@ export function createSoundEngine({ panel = null, audioContext = null, destinati
   let started = false; // true once the AudioContext has resumed
 
   const engine = {
-    /** The AudioContext (shared with Three.js once Phase 2 passes the listener's context in). */
+    /** The AudioContext (shared with Three.js: main.js passes the listener's context in). */
     context: ctx,
 
     /**
@@ -202,7 +203,7 @@ export function createSoundEngine({ panel = null, audioContext = null, destinati
       soundFolder?.refresh();
     },
 
-    // ---- spatial audio hooks (Phase 2) ----
+    // ---- spatial audio hooks (used by render/spatialAudio.js) ----
     /** The GainNode that carries one voice slot (0–3), after its strength, volume and level gains. */
     voiceOutput: (slot) => voiceOuts[slot],
     /**
@@ -222,10 +223,10 @@ export function createSoundEngine({ panel = null, audioContext = null, destinati
     },
     /** Where on its trail a voice's latest note comes from ({ x, y, height }), or null. */
     voicePosition: (slot) => conductor.voicePosition(slot),
-    /** Limits the ant ticks to ants near a point ({ x, y, radius } in world units), or null for all. */
+    /** Limits the ant ticks to ants near a point ({ x, y, radius } in world units), or null for all (the default). */
     setFocus: (focus) => conductor.setFocus(focus),
 
-    /** For the demo page and debugging: the conductor's live note log and active voices. */
+    /** The conductor's live note log (highlight on sound draws from it) and its active voices. */
     noteLog: conductor.noteLog,
     activeVoices: () => conductor.activeVoices(),
   };

@@ -4,8 +4,7 @@
 // in, a vanished one fades it out. A symbol whose trails are gone keeps its tone, which fades
 // as the colony unlearns that direction: the colony's beliefs made audible.
 //
-// The plan schedules the Symbols level for Phase 4; this is small enough to build now, and the
-// level mix keeps it silent until the slider moves past Signals.
+// The level mix keeps the tones silent until the slider moves past Signals.
 
 import { symbolTone, midiToHz } from './mix.js';
 

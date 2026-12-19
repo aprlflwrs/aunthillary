@@ -27,7 +27,7 @@ import { meanBending, resample, smooth, polylineLength, buildPath, sampleAt } fr
 export const SPACING = 2;
 /**
  * Smoothing passes applied to the raw random walk. This stands in for the trail detector's
- * smoothing, which the client cannot run; Phase 2 should replace it with the same smoother.
+ * smoothing, which runs on the server, so the two are similar but not identical.
  */
 export const SMOOTHING_PASSES = 4;
 
