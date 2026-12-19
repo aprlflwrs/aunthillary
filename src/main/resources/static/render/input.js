@@ -39,7 +39,6 @@ export function attachInput(canvas, {
   camState, aspect, camera, onPlaceFood,
   brush = () => null, onEditTerrain = () => {}, onHover = () => {},
 }) {
-  let enabled = true;
   let press = null; // { id, x, y, lastX, lastY, dragging } while a button is down
 
   const raycaster = new THREE.Raycaster();
@@ -51,7 +50,6 @@ export function attachInput(canvas, {
   const toNdcY = (clientY, rect) => -(((clientY - rect.top) / rect.height) * 2 - 1);
 
   canvas.addEventListener('wheel', (event) => {
-    if (!enabled) return;
     event.preventDefault();
     const rect = canvas.getBoundingClientRect();
     // deltaMode 1 is lines (Firefox with a mouse wheel), 0 is pixels (trackpads, Chrome).
@@ -61,7 +59,7 @@ export function attachInput(canvas, {
   }, { passive: false });
 
   canvas.addEventListener('pointerdown', (event) => {
-    if (!enabled || press) return;
+    if (press) return;
     press = { id: event.pointerId, x: event.clientX, y: event.clientY, lastX: event.clientX, lastY: event.clientY, dragging: false, button: event.button };
     canvas.setPointerCapture(event.pointerId);
     const b = brush();
@@ -80,7 +78,7 @@ export function attachInput(canvas, {
   });
 
   canvas.addEventListener('pointermove', (event) => {
-    if (enabled && brush()) onHover(groundPoint(event));
+    if (brush()) onHover(groundPoint(event));
     if (!press || event.pointerId !== press.id) return;
     if (press.painting) {
       const b = brush();
@@ -138,8 +136,4 @@ export function attachInput(canvas, {
     press.lastDab = p;
     onEditTerrain(b.tool, p.x, p.y, b.radius);
   }
-
-  return {
-    setEnabled(e) { enabled = e; if (!e) { clearInterval(press?.airbrush); press = null; } },
-  };
 }

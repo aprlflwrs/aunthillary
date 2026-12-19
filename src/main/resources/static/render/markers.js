@@ -12,7 +12,7 @@ import { createLobes, lobeLength } from './lobes.js';
 const MAX_FOOD = 256;
 const CIRCLE_SEGMENTS = 64;
 const RING_VERTICES = CIRCLE_SEGMENTS * 2 + 64 * 2;
-const SPOKE_SCALE = 200; // world units of spoke per unit of share, as in the debug view
+const SPOKE_SCALE = 200; // world units of spoke per unit of share
 
 function unitCircle(segments) {
   const pts = [];

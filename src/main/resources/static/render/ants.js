@@ -22,7 +22,7 @@ export const MAX_ANTS = 100_000;
 const COLOR_DEFAULT = '#d9d3c7';   // outbound forager
 const COLOR_SCOUT = '#7fd3ff';
 const COLOR_RETURNING = '#b7a3e0'; // returning without food
-const COLOR_FOOD = '#ffa94d';      // carrying food home (matches the debug view)
+const COLOR_FOOD = '#ffa94d';      // carrying food home
 
 /** The colour (CSS hex) an ant with these flags is drawn in. */
 export function antColorHex(flags) {

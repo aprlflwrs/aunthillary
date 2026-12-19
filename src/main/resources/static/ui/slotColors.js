@@ -3,7 +3,6 @@
 // its slot for its whole life (see Interfaces in ProjectPlan.md), so it keeps its colour too.
 //
 // Plain hex strings with no three.js import, so any module (or a Node test) can use them.
-// They match the colours in debug/view2d.js.
 
 export const SLOT_COLORS = Object.freeze(['#e6194b', '#3cb44b', '#4363d8', '#f58231']);
 
