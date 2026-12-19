@@ -1,6 +1,5 @@
 // The on-screen view controls along the top of the page: the level slider (Ants, Signals,
-// Symbols), the tilt control for the stacked view, the terrain brush, and the toggle to the 2D
-// debug view.
+// Symbols), the tilt control for the stacked view, and the terrain brush.
 // Plus the View folder of the tuning panel, which holds the renderer's own settings.
 //
 // The level and tilt are deliberately not in the tuning panel: they are how the viewer is
@@ -11,9 +10,9 @@ import { levelName } from '../render/levels.js';
 
 /**
  * Builds the controls into `container`. `onTilt(t)` gets 0 (flat) to 1 (tilted), and
- * `onDebugView(on)` is called when the 2D debug view is switched on or off.
+ * `onBrush(brush)` gets the terrain brush, { tool, radius }, or null when it is off.
  */
-export function createViewControls(container, { onTilt, onDebugView, onBrush = () => {} }) {
+export function createViewControls(container, { onTilt, onBrush = () => {} }) {
   container.innerHTML = `
     <label class="control level">
       <span class="label">Level <b data-name></b></span>
@@ -37,14 +36,10 @@ export function createViewControls(container, { onTilt, onDebugView, onBrush = (
         <input type="range" min="2" max="40" step="1" value="8" data-radius title="Brush size (world units)">
       </span>
     </label>
-    <label class="control debug">
-      <input type="checkbox" data-debug> 2D debug view
-    </label>
   `;
   const level = container.querySelector('[data-level]');
   const name = container.querySelector('[data-name]');
   const tilt = container.querySelector('[data-tilt]');
-  const debug = container.querySelector('[data-debug]');
   const tool = container.querySelector('[data-tool]');
   const radius = container.querySelector('[data-radius]');
 
@@ -58,11 +53,6 @@ export function createViewControls(container, { onTilt, onDebugView, onBrush = (
   const brushChanged = () => onBrush(tool.value ? { tool: tool.value, radius: Number(radius.value) } : null);
   tool.addEventListener('change', brushChanged);
   radius.addEventListener('input', brushChanged);
-  debug.addEventListener('change', () => {
-    // Tilt means nothing in the 2D view.
-    tilt.disabled = debug.checked;
-    onDebugView(debug.checked);
-  });
 }
 
 /**

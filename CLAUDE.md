@@ -17,7 +17,7 @@
 - `Headless.kt`: the headless runner's entry point; the rest of it is beside it: `HeadlessOptions.kt` (command line and script), `HeadlessRun.kt` (one run, with the detector in step), `HeadlessMetrics.kt` (metrics CSV, voice score, pheromone images), `Baseline.kt` and `Lesion.kt` (the two experiments).
 - `experiments/`: the fixed scripts for the baseline comparison and the lesion test, and `RESULTS.md`, what they gave. Change a script only as a new, recorded comparison, never silently.
 - `.../server/`: `Server.kt` (Ktor module, named in `application.yaml`), `TickLoop.kt` (owns the colony; the only code that touches it), `Outbox.kt` (one latest-value slot per message type), `Protocol.kt` (every message encoder), `FakeColony.kt`.
-- `src/main/resources/static/`: the browser client. `net/protocol.js` decodes what `Protocol.kt` encodes; `ui/tuning.js` builds the panel from the params message; `render/` is the Three.js view; `debug/view2d.js` is the older 2D view, kept as a toggle for debugging; `vendor/` holds pinned libraries (see `vendor/VERSIONS.txt`).
+- `src/main/resources/static/`: the browser client. `net/protocol.js` decodes what `Protocol.kt` encodes; `ui/tuning.js` builds the panel from the params message; `render/` is the Three.js view; `vendor/` holds pinned libraries (see `vendor/VERSIONS.txt`).
 - Tests: `src/test/kotlin/` checks every message byte for byte against the plan and writes the bytes to `build/protocol-fixtures/`; `src/test/js/` decodes those same bytes with the browser decoder.
 
 ## Rules

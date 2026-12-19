@@ -92,7 +92,6 @@ export function createRenderView(canvas, { onPlaceFood = () => {}, onEditTerrain
   let terrainFrame = null;
   let stateMessage = null;
 
-  let running = true;
   let width = 1, height = 1;
 
   function resize() {
@@ -110,7 +109,6 @@ export function createRenderView(canvas, { onPlaceFood = () => {}, onEditTerrain
   const frameCallbacks = []; // run each frame after the camera is placed, before drawing
 
   function frame() {
-    if (!running) return;
     requestAnimationFrame(frame);
     framesDrawn++;
 
@@ -140,7 +138,7 @@ export function createRenderView(canvas, { onPlaceFood = () => {}, onEditTerrain
     cameraPose(camState, aspect(), pose);
     activeCamera = applyPose(pose, ortho, perspective);
     // The gloss labels the lobes at the Symbols level (an HTML overlay, placed after the camera).
-    gloss.setEnabled(params.gloss && running);
+    gloss.setEnabled(params.gloss);
     gloss.update(markers.glossAnchors(), activeCamera, weights.symbols, width, height);
 
     for (const cb of frameCallbacks) cb(activeCamera);
@@ -166,7 +164,7 @@ export function createRenderView(canvas, { onPlaceFood = () => {}, onEditTerrain
     brushOutline.scale.setScalar(brush.radius);
   }
 
-  const input = attachInput(canvas, {
+  attachInput(canvas, {
     camState,
     aspect,
     camera: () => activeCamera,
@@ -220,17 +218,5 @@ export function createRenderView(canvas, { onPlaceFood = () => {}, onEditTerrain
     setTilt(t) { camState.tilt = Math.min(1, Math.max(0, t)); },
     /** How many frames were drawn since the last call (the status line shows it once a second). */
     takeFrameCount() { const n = framesDrawn; framesDrawn = 0; return n; },
-    /** Shows or hides the view; while hidden the frame loop stops and costs nothing. */
-    setVisible(visible) {
-      canvas.style.display = visible ? '' : 'none';
-      if (visible && !running) {
-        running = true;
-        resize();
-        antsDirty = true;
-        requestAnimationFrame(frame);
-      }
-      if (!visible) { running = false; gloss.update([], activeCamera, 0, width, height); }
-      input.setEnabled(visible);
-    },
   };
 }
