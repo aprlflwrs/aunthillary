@@ -40,7 +40,7 @@ The colony starts with no food. The ants wander, and you hear only soft ticks.
   - **Ants**: every ant, and their ticks.
   - **Signals**: each trail as a coloured ribbon, and its melody. Whenever a voice plays a note, the point on its trail the note was read from pulses in the voice's colour.
   - **Symbols**: the ring around the nest shows the colony's distribution of headings. Each *symbol*, a lasting peak in that distribution, is a glowing lobe, threaded to the trails that feed it and labelled with an observer's reading ("food: north-east"). Each symbol also holds a tone. A symbol can outlive its trails: it turns grey and keeps its tone while the colony unlearns that direction.
-- **Tilt** turns the camera into the stacked view: ants on the ground, ribbons above them, the symbol ring at the top, with threads running between the levels.
+- **Tilt** turns the camera to look across the ground. Ants and trails stay on the ground; the symbol ring rises above them, with threads running down to the trails that feed it.
 - The **Tuning** panel on the right:
   - **Simulation**: pause, step, speed, reset, and **Flood**, which scatters the ants and wipes the trails so a new organization forms from the same ants.
   - **Presets**: save and reload every setting by name.

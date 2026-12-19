@@ -1,5 +1,5 @@
 // The on-screen view controls along the top of the page: the level slider (Ants, Signals,
-// Symbols), the tilt control for the stacked view, and the terrain brush.
+// Symbols), the tilt control, and the terrain brush.
 // Plus the View folder of the tuning panel, which holds the renderer's own settings.
 //
 // The level and tilt are deliberately not in the tuning panel: they are how the viewer is
